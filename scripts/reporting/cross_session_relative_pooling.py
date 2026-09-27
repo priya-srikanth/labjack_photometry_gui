@@ -366,7 +366,7 @@ def plot_relative_overlay_grant(entries_by_event, family, output_stem):
     wavelength = "470 nm" if family.startswith("470") else "565 nm"
     fig.suptitle(f"{wavelength}: response by spout position", fontsize=15,
                  fontweight="bold", y=.995)
-    fig.subplots_adjust(left=.105, right=.985, top=.82, bottom=.30, wspace=.34)
+    fig.subplots_adjust(left=.105, right=.985, top=.82, bottom=.30, wspace=.52)
     for suffix in ("png", "pdf", "svg"):
         kwargs = {"dpi": 600} if suffix == "png" else {}
         fig.savefig(output_stem.with_suffix(f".{suffix}"), bbox_inches="tight",
