@@ -320,6 +320,65 @@ in PS113 2026-09-14 with 100% agreement to the behavior log's cue events.
 Cue-time fallback provides position but not true trial start or ENL duration;
 those require synchronization to the external behavior log.
 
+### Position strobe: read the bits after the edge (found 2026-12-08)
+
+**Bug.** `events._latched_position` sampled the three position bits one sample
+BEFORE each `Position_strobe` rising edge, on the assumption that the bits are
+set first and the strobe follows. On this rig the bits change on the strobe
+sample itself, and there is one strobe per trial (2.9-9 s before the cue). The
+sample before the edge is therefore the PREVIOUS trial's position, so the first
+trial of every position block was labelled with the previous block's position.
+
+**Size.** About 16 % of trials (one per block of about six). Checked directly in
+the raw H5 of seven sessions (PS113 2026-09-15; PS135, PS136, PS137 on
+2026-12-04 and 2026-12-07): every position-bit change falls within 1 ms after a
+strobe (427 of 427), bits after the strobe equal bits at the cue in 100 % of
+trials, bits before the strobe equal bits at the cue in only 83-85 %. The bits
+are constant from cue to cue + 1.5 s in every trial.
+
+**Rule.** The position of a trial is the bit code AFTER its strobe, equivalently
+the code at the cue. `_latched_position` now reads `STROBE_SETTLE_S` (5 ms)
+after the edge. The cue-time fallback used when MIO0 is not recorded was always
+correct, so sessions without a recorded strobe are unaffected.
+
+**What was affected.** Anything that took position from `SessionEvents`
+(`spout_position`, `position_of`) in a session with a recorded strobe, produced
+before this fix: per-position traces and overlays, per-position behavior, and
+the December 2026 decoding runs (`decode_spout_position.py`,
+`decode_lick_regressed.py`, `decode_relative_pooled.py`,
+`replicate_grant_decoder.py`, if they used these labels; the last one did).
+Mislabelling blurs position differences, so those results understate position
+effects; decoding accuracies rose by 0.03-0.10 when re-run with correct labels.
+Re-run rather than reuse them. Do not "re-discover" this by comparing strobe
+and cue labels: they are supposed to agree, and after this fix they do.
+
+**Before 2026-12-08: treat position-split results as possibly confounded.** The
+before-the-edge read was in `events.py` from its first commit (`12c21e1`,
+September 2026), so every earlier output that splits by spout position in a
+session with a recorded strobe carries it: the September per-session and pooled
+figures and decks, the 9 September grant figures in `Photometry/grant_figs`
+(made at commit `08b6c5b`; the panels split by position), and the December
+per-session figures, decks and decoding. Outputs that do not split by position
+(cue-aligned lick vs miss, all-lick and first-of-bout averages, timelines, QC)
+are unaffected and reproduce exactly. The grant feature tables in
+`Photometry/regen_20260930` were built by a different script: the one table
+checked (PS113 2026-09-15) agrees with the correct labels on 97 % of trials;
+the remaining 3 % is unexplained.
+
+**What was done on 2026-12-08.** All per-position session figures (19 sessions),
+the December position overlays, the pooled and retraction figures and the
+standing decks were regenerated with the fixed reader
+(`scripts/reporting/regen_fixed_labels_20261208/`; outputs in
+`Photometry/sessions_fixed_labels_20261208/`,
+`Photometry/pooled_fixed_labels_20261208/` and `*_fixed_labels_20261208.pptx`).
+The old per-position outputs, the December LDA decoding outputs and the
+original decks were deleted (list:
+`Photometry/sessions_fixed_labels_20261208/DELETED_incorrect_outputs_20261208.md`).
+Corrected decoding: `scripts/decoding/grant_decoder_position.py`. Not redone:
+PS113 2026-09-18 (no H5 on the share), the nine-session December summary traces
+and the lick-regressed/LDA decoding (their scripts are only on the rig; rerun
+them there after pulling this fix), and the 9 September grant figures.
+
 ### Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`
