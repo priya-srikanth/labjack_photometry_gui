@@ -22,3 +22,11 @@ figures, caches, and decks are outputs and should not be committed to Git.
 
 See `docs/analysis_decisions.md` and the dated session notes for the scientific
 rationale and the authoritative inclusion rules.
+
+## Position labels (2026-12-08)
+
+Outputs these scripts produced before 2026-12-08 used position labels read
+before the strobe (wrong on about 16 % of trials in sessions with a recorded
+strobe). The scripts themselves are unchanged; the fix is in
+`analysis/events.py`. Regeneration drivers and what was redone:
+`regen_fixed_labels_20261208/README.md`.

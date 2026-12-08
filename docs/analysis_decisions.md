@@ -352,6 +352,33 @@ effects; decoding accuracies rose by 0.03-0.10 when re-run with correct labels.
 Re-run rather than reuse them. Do not "re-discover" this by comparing strobe
 and cue labels: they are supposed to agree, and after this fix they do.
 
+**Before 2026-12-08: treat position-split results as possibly confounded.** The
+before-the-edge read was in `events.py` from its first commit (`12c21e1`,
+September 2026), so every earlier output that splits by spout position in a
+session with a recorded strobe carries it: the September per-session and pooled
+figures and decks, the 9 September grant figures in `Photometry/grant_figs`
+(made at commit `08b6c5b`; the panels split by position), and the December
+per-session figures, decks and decoding. Outputs that do not split by position
+(cue-aligned lick vs miss, all-lick and first-of-bout averages, timelines, QC)
+are unaffected and reproduce exactly. The grant feature tables in
+`Photometry/regen_20260930` were built by a different script: the one table
+checked (PS113 2026-09-15) agrees with the correct labels on 97 % of trials;
+the remaining 3 % is unexplained.
+
+**What was done on 2026-12-08.** All per-position session figures (19 sessions),
+the December position overlays, the pooled and retraction figures and the
+standing decks were regenerated with the fixed reader
+(`scripts/reporting/regen_fixed_labels_20261208/`; outputs in
+`Photometry/sessions_fixed_labels_20261208/`,
+`Photometry/pooled_fixed_labels_20261208/` and `*_fixed_labels_20261208.pptx`).
+The old per-position outputs, the December LDA decoding outputs and the
+original decks were deleted (list:
+`Photometry/sessions_fixed_labels_20261208/DELETED_incorrect_outputs_20261208.md`).
+Corrected decoding: `scripts/decoding/grant_decoder_position.py`. Not redone:
+PS113 2026-09-18 (no H5 on the share), the nine-session December summary traces
+and the lick-regressed/LDA decoding (their scripts are only on the rig; rerun
+them there after pulling this fix), and the 9 September grant figures.
+
 ### Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`
