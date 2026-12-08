@@ -17,6 +17,10 @@ ACTIVE_LOW_DUTY_THRESHOLD = 0.5
 # recording starting mid-level, not a real event.
 EDGE_GUARD_S = 0.05
 
+# Position bits are read this long after a strobe edge (bits change on the edge
+# sample; the cue follows seconds later, so 5 ms is far inside the trial).
+STROBE_SETTLE_S = 0.005
+
 
 @dataclass
 class SessionEvents:
@@ -141,12 +145,20 @@ def extract_events(
 def _latched_position(session: PhotometrySession, strobe: np.ndarray) -> np.ndarray:
     """Decode the 3-bit spout position latched at each strobe.
 
-    The bits are sampled one sample before the strobe edge, because the bits
-    and the strobe are written together and the bits can lag by a sample.
+    The bits are sampled ``STROBE_SETTLE_S`` AFTER the strobe edge.  The
+    behavior controller writes the new position bits together with the strobe
+    (same 5 kHz sample in every recording checked), so the sample before the
+    edge still holds the PREVIOUS trial's position.  Until 2026-12-08 this
+    function read ``strobe - 1`` and therefore mislabelled the first trial of
+    every position block (about 16 % of trials).  See
+    ``docs/analysis_decisions.md``, "Position strobe: read the bits after the
+    edge".
     """
     if strobe.size == 0:
         return np.array([], dtype=int)
-    sample = np.maximum(strobe - 1, 0)
+    n = session.digital("Position_bit 0").size
+    settle = max(1, round(STROBE_SETTLE_S * session.sample_rate_hz))
+    sample = np.minimum(strobe + settle, n - 1)
     return _position_at_samples(session, sample)
 
 

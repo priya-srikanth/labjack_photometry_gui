@@ -1,7 +1,7 @@
 import numpy as np
 
 from labjack_photometry_gui.analysis.behavior import build_trials, trial_quality
-from labjack_photometry_gui.analysis.events import SessionEvents, _position_at_samples
+from labjack_photometry_gui.analysis.events import SessionEvents, _latched_position, _position_at_samples
 
 
 def events(**overrides):
@@ -80,3 +80,23 @@ def test_continuously_latched_position_bits_can_be_sampled_without_strobe():
 
     decoded = _position_at_samples(Session(), np.array([0, 2, 3]))
     assert decoded.tolist() == [4, 2, 2]
+
+
+def test_strobe_position_is_read_after_the_edge_not_before():
+    # The controller changes the position bits on the strobe sample itself, so
+    # the sample before the edge holds the previous trial's position.
+    class Session:
+        sample_rate_hz = 5000.0
+
+        def __init__(self):
+            codes = np.repeat([4, 4, 2, 2, 5], 1000)
+            self.lines = {
+                f"Position_bit {k}": ((codes >> k) & 1).astype(np.int8)
+                for k in range(3)
+            }
+
+        def digital(self, name):
+            return self.lines[name]
+
+    strobe = np.array([1000, 2000, 3000, 4000])
+    assert _latched_position(Session(), strobe).tolist() == [4, 2, 2, 5]
