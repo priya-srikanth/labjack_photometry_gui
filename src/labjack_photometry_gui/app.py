@@ -343,6 +343,13 @@ class MainWindow(QtWidgets.QMainWindow):
             self.mod_controls.append(
                 (enabled, name_edit, output_edit, frequency, offset, amplitude)
             )
+            # Play mode (running, not saving): LED on/off, offset and amplitude apply live.
+            # Typed values apply on Enter or when leaving the box; arrow clicks apply at once.
+            offset.setKeyboardTracking(False)
+            amplitude.setKeyboardTracking(False)
+            enabled.toggled.connect(self._on_led_control_changed)
+            offset.valueChanged.connect(self._on_led_control_changed)
+            amplitude.valueChanged.connect(self._on_led_control_changed)
 
         self.waveform_status_label = QtWidgets.QLabel("Actual carriers: --")
         self.waveform_status_label.setWordWrap(True)
@@ -856,6 +863,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self._recording_file_name = self.recorder.path.name
         else:
             self.recorder = None
+        self._elapsed_offset_s = 0.0
+        # While saving, LED settings are locked so the recording matches its saved config.
+        self._set_led_controls_enabled(self.recorder is None)
         self._update_status_line(0.0)
 
         self.timer.start()
@@ -878,9 +888,53 @@ class MainWindow(QtWidgets.QMainWindow):
         if hasattr(self, "actual_connection_label"):
             self.actual_connection_label.setText("--")
         self._set_status_stopped()
+        self._set_led_controls_enabled(True)
+
+    def _set_led_controls_enabled(self, enabled: bool) -> None:
+        for controls in self.mod_controls:
+            for widget in controls:
+                widget.setEnabled(enabled)
+
+    def _is_play_mode(self) -> bool:
+        return self.timer.isActive() and self.recorder is None
+
+    def _on_led_control_changed(self, *_args) -> None:
+        if not self._is_play_mode():
+            return
+        if not hasattr(self, "_led_apply_timer"):
+            self._led_apply_timer = QtCore.QTimer(self)
+            self._led_apply_timer.setSingleShot(True)
+            self._led_apply_timer.timeout.connect(self._apply_led_changes_live)
+        self._led_apply_timer.start(300)  # coalesce rapid clicks into one restart
+
+    def _apply_led_changes_live(self) -> None:
+        """Play mode only: restart the stream on the same LabJack connection with the new LED
+        settings (no disconnect, so no device re-claim)."""
+        if not self._is_play_mode():
+            return
+        try:
+            self.config = self._config_from_controls()
+            self._coerce_stream_out_mode_for_modulation()
+            self._elapsed_offset_s = getattr(self, "_status_elapsed_s", None) or 0.0
+            self.timer.stop()
+            self._pending_plot_blocks.clear()
+            self.backend.stop()
+            self.backend.configure(self.config)
+            self.backend.start()
+            self._rebuild_strip_charts()
+            self._last_plot_update = 0.0
+            self._update_waveform_status(getattr(self.backend, "waveform_info", []))
+            self.timer.start()
+            self.statusBar().showMessage("LED settings applied (play mode, not saving)")
+        except Exception as exc:
+            self._stop_recording()
+            self.start_button.setText("Start")
+            self.statusBar().showMessage("Stopped: LED update failed")
+            QtWidgets.QMessageBox.critical(self, "LED update failed", str(exc))
 
     def _update_status_line(self, t_seconds: float) -> None:
         """Show that an acquisition is running: target file, elapsed time and samples."""
+        t_seconds += getattr(self, "_elapsed_offset_s", 0.0)  # play-mode LED restarts reset t
         self._status_elapsed_s = t_seconds
         name = getattr(self, "_recording_file_name", None)
         target = f"RECORDING to {name}" if name else "RUNNING (not saving)"
