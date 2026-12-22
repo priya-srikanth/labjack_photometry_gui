@@ -1,0 +1,39 @@
+# Changelog
+
+Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`). Acquisition, saving
+(HDF5 format) and the LabJack/mock backends are unchanged in all of these versions.
+
+## 0.1.3 (2026-12-22)
+
+- **Save HDF5** is greyed out while an acquisition is running. It is only read when Start is
+  pressed, so toggling it mid-run had no effect (a test run with it unticked mid-way still
+  saved the whole acquisition); now the GUI makes that explicit. Re-enabled on Stop.
+
+## 0.1.2 (2026-12-22)
+
+- **Play mode live LED changes.** While running with Save HDF5 off, turning an LED on/off or
+  changing its offset or amplitude restarts the stream on the same LabJack connection with
+  the new settings (no disconnect, so no device re-claim; ~1 s gap). Changes within 300 ms
+  are coalesced into one restart; typed values apply on Enter or leaving the box. The elapsed
+  time in the status line keeps counting across restarts.
+- **Record mode lock.** While saving, all LED controls are disabled until Stop, so the
+  recording always matches the config saved in the H5.
+
+## 0.1.1 (2026-12-22)
+
+- **Start/Stop is mouse-only.** The button no longer takes keyboard focus. On 2026-12-22,
+  keystrokes reaching the focused button toggled Stop → Start → Stop → Start during a
+  session, ending the recording ~30 s early, leaving an empty second H5, and failing with LJM
+  error 1230 (`LJME_DEVICE_CURRENTLY_CLAIMED_BY_ANOTHER_PROCESS`) because the last Start
+  reached the LabJack before the previous connection was released.
+- **Stop asks for confirmation** while an acquisition is running; Cancel is the default.
+- **Recording status line** replaces the `Samples: N` counter: red
+  `● RECORDING to <file> | m:ss min | N samples` while saving, `● RUNNING (not saving)` in
+  play mode, grey `Not recording (last: <file>, m:ss min)` after Stop.
+- **LED offset/amplitude boxes select their whole number on focus**, so typing `1.8`
+  replaces the value instead of editing digit by digit. Ranges, decimals and suffixes are
+  unchanged.
+
+## 0.1.0
+
+- Initial rig version.

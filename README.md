@@ -74,6 +74,35 @@ git pull
 
 Close any already-running GUI before testing code changes.
 
+## Using The GUI
+
+The **Start/Stop** button starts and stops an acquisition. Whether it is saved is set by
+**Save HDF5** at the moment you press Start.
+
+- **Record mode** (Save HDF5 checked): data are written to `<prefix>_<timestamp>.h5` in the
+  output folder. The LED controls and the Save HDF5 box are greyed out until Stop, so the
+  recording always matches the LED settings saved in the file.
+- **Play mode** (Save HDF5 unchecked; the GUI asks you to confirm): nothing is saved. You
+  can turn each LED on or off and change its offset and amplitude while it runs. Each change
+  restarts the LabJack stream on the same connection with the new settings (about a 1 s gap,
+  LEDs blink off briefly). Typed values apply when you press Enter or leave the box; arrow
+  clicks apply immediately. Name, output channel and carrier frequency still apply at the
+  next Start.
+- To switch between play and record mode, press Stop, change Save HDF5, press Start.
+
+Safety and display:
+
+- The Start/Stop button responds to the mouse only (it never takes keyboard focus), so
+  typing while the GUI window is focused cannot stop or restart a recording.
+- Stopping a running acquisition asks for confirmation; Cancel is the default.
+- The line at the top right shows the state: red `● RECORDING to <file> | m:ss min | N
+  samples` while saving, `● RUNNING (not saving)` in play mode, and grey `Not recording
+  (last: <file>, m:ss min)` after Stop.
+- Clicking or tabbing into an LED offset/amplitude box selects the whole number, so typing
+  `1.8` replaces the value.
+
+See [CHANGELOG.md](CHANGELOG.md) for version history.
+
 ## Startup Configs
 
 On launch, the GUI loads the first existing config in this order:

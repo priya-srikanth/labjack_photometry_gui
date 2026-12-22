@@ -45,7 +45,7 @@ class _SelectAllDoubleSpinBox(QtWidgets.QDoubleSpinBox):
     """Spin box that selects its whole number when it gets focus (click or Tab), so typing
     e.g. "1.8" replaces the value instead of editing it digit by digit. Used for LED volts."""
 
-    def focusInEvent(self, event) -> None:  # noqa: N802 (Qt override)
+    def focusInEvent(self, event) -> None:  # Qt override
         super().focusInEvent(event)
         QtCore.QTimer.singleShot(0, self.selectAll)
 
@@ -866,6 +866,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._elapsed_offset_s = 0.0
         # While saving, LED settings are locked so the recording matches its saved config.
         self._set_led_controls_enabled(self.recorder is None)
+        # Save HDF5 is only read at Start, so lock it while running to avoid implying otherwise.
+        self.save_check.setEnabled(False)
         self._update_status_line(0.0)
 
         self.timer.start()
@@ -889,6 +891,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.actual_connection_label.setText("--")
         self._set_status_stopped()
         self._set_led_controls_enabled(True)
+        self.save_check.setEnabled(True)
 
     def _set_led_controls_enabled(self, enabled: bool) -> None:
         for controls in self.mod_controls:
@@ -926,7 +929,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self._update_waveform_status(getattr(self.backend, "waveform_info", []))
             self.timer.start()
             self.statusBar().showMessage("LED settings applied (play mode, not saving)")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - any failure must stop cleanly and be shown
             self._stop_recording()
             self.start_button.setText("Start")
             self.statusBar().showMessage("Stopped: LED update failed")
