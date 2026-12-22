@@ -285,6 +285,9 @@ class MainWindow(QtWidgets.QMainWindow):
         backend_layout.addRow(config_buttons)
 
         self.start_button = QtWidgets.QPushButton("Start")
+        # Mouse only: the button must not take keyboard focus, or Space/Enter typed while the
+        # window is focused can stop and restart an acquisition (happened 2026-12-22).
+        self.start_button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
         self.start_button.clicked.connect(self._toggle_start)
         backend_layout.addRow(self.start_button)
         controls_splitter.addWidget(backend_group)
@@ -761,6 +764,18 @@ class MainWindow(QtWidgets.QMainWindow):
 
     def _toggle_start(self) -> None:
         if self.timer.isActive():
+            # Ask before stopping a running acquisition; Cancel is the default so a stray
+            # Enter/Space keystroke cannot confirm it.
+            response = QtWidgets.QMessageBox.question(
+                self,
+                "Stop acquisition",
+                "An acquisition is running. Stop recording?",
+                QtWidgets.QMessageBox.StandardButton.Yes
+                | QtWidgets.QMessageBox.StandardButton.Cancel,
+                QtWidgets.QMessageBox.StandardButton.Cancel,
+            )
+            if response != QtWidgets.QMessageBox.StandardButton.Yes:
+                return
             self._stop_recording()
             self.start_button.setText("Start")
             self.statusBar().showMessage("Stopped")
