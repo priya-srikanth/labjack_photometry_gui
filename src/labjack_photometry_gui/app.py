@@ -41,6 +41,15 @@ DEFAULT_STARTUP_CONFIG_CANDIDATES = (
 STARTUP_CONFIG_ENV = "LABJACK_PHOTOMETRY_CONFIG"
 
 
+class _SelectAllDoubleSpinBox(QtWidgets.QDoubleSpinBox):
+    """Spin box that selects its whole number when it gets focus (click or Tab), so typing
+    e.g. "1.8" replaces the value instead of editing it digit by digit. Used for LED volts."""
+
+    def focusInEvent(self, event) -> None:  # noqa: N802 (Qt override)
+        super().focusInEvent(event)
+        QtCore.QTimer.singleShot(0, self.selectAll)
+
+
 class SignalStripChart(QtWidgets.QWidget):
     def __init__(
         self,
@@ -311,12 +320,12 @@ class MainWindow(QtWidgets.QMainWindow):
             frequency.setDecimals(1)
             frequency.setValue(mod.frequency_hz)
             frequency.setSuffix(" Hz")
-            offset = QtWidgets.QDoubleSpinBox()
+            offset = _SelectAllDoubleSpinBox()
             offset.setRange(0.0, 5.0)
             offset.setDecimals(3)
             offset.setValue(mod.offset_v)
             offset.setSuffix(" V offset")
-            amplitude = QtWidgets.QDoubleSpinBox()
+            amplitude = _SelectAllDoubleSpinBox()
             amplitude.setRange(0.0, 2.5)
             amplitude.setDecimals(3)
             amplitude.setValue(mod.amplitude_v)
@@ -377,7 +386,9 @@ class MainWindow(QtWidgets.QMainWindow):
         title.setStyleSheet("font-weight: 600;")
         header_layout.addWidget(title)
         header_layout.addStretch()
-        self.sample_count_label = QtWidgets.QLabel("Samples: 0")
+        # Recording status line (in place of the old "Samples: N" counter): file, elapsed time, samples.
+        self.sample_count_label = QtWidgets.QLabel("Not recording")
+        self.sample_count_label.setStyleSheet("color: #777777;")
         header_layout.addWidget(self.sample_count_label)
         plot_layout.addWidget(header)
 
@@ -808,7 +819,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.backend.connect()
 
         self._rebuild_strip_charts()
-        self.sample_count_label.setText("Samples: 0")
+        self._recording_file_name = None
         self._pending_plot_blocks.clear()
         self._last_plot_update = 0.0
 
@@ -842,8 +853,10 @@ class MainWindow(QtWidgets.QMainWindow):
             )
             self.recorder = H5Recorder(session, self.config, runtime_metadata=runtime_metadata)
             self.recorder.open()
+            self._recording_file_name = self.recorder.path.name
         else:
             self.recorder = None
+        self._update_status_line(0.0)
 
         self.timer.start()
         self.start_button.setText("Stop")
@@ -864,6 +877,31 @@ class MainWindow(QtWidgets.QMainWindow):
             self.recorder = None
         if hasattr(self, "actual_connection_label"):
             self.actual_connection_label.setText("--")
+        self._set_status_stopped()
+
+    def _update_status_line(self, t_seconds: float) -> None:
+        """Show that an acquisition is running: target file, elapsed time and samples."""
+        self._status_elapsed_s = t_seconds
+        name = getattr(self, "_recording_file_name", None)
+        target = f"RECORDING to {name}" if name else "RUNNING (not saving)"
+        minutes, seconds = divmod(int(t_seconds), 60)
+        samples = int(t_seconds * self.config.sample_rate_hz)
+        self.sample_count_label.setStyleSheet("color: #c62828; font-weight: 700;")
+        self.sample_count_label.setText(
+            f"\u25cf {target}  |  {minutes}:{seconds:02d} min  |  {samples:,} samples"
+        )
+
+    def _set_status_stopped(self) -> None:
+        name = getattr(self, "_recording_file_name", None)
+        elapsed = getattr(self, "_status_elapsed_s", None)
+        self.sample_count_label.setStyleSheet("color: #777777;")
+        if name and elapsed is not None:
+            minutes, seconds = divmod(int(elapsed), 60)
+            self.sample_count_label.setText(f"Not recording  (last: {name}, {minutes}:{seconds:02d} min)")
+        else:
+            self.sample_count_label.setText("Not recording")
+        self._recording_file_name = None
+        self._status_elapsed_s = None
 
     def _coerce_stream_out_mode_for_modulation(self) -> None:
         has_periodic_output = any(
@@ -1101,9 +1139,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._pending_plot_blocks.append(block)
         now = time.perf_counter()
         if now - self._last_plot_update < self._plot_interval_s:
-            self.sample_count_label.setText(
-                f"Samples: {int(block.t_seconds[-1] * self.config.sample_rate_hz):,}"
-            )
+            self._update_status_line(float(block.t_seconds[-1]))
             return
         plot_block = _combine_plot_blocks(self._pending_plot_blocks)
         self._pending_plot_blocks.clear()
@@ -1120,9 +1156,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for name, values in plot_block.digital.items():
             if name in self.strip_charts:
                 self.strip_charts[name].push(plot_block.t_seconds, values, display_seconds)
-        self.sample_count_label.setText(
-            f"Samples: {int(plot_block.t_seconds[-1] * self.config.sample_rate_hz):,}"
-        )
+        self._update_status_line(float(plot_block.t_seconds[-1]))
 
 
 def main() -> int:
