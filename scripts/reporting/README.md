@@ -23,6 +23,31 @@ figures, caches, and decks are outputs and should not be committed to Git.
 See `docs/analysis_decisions.md` and the dated session notes for the scientific
 rationale and the authoritative inclusion rules.
 
+## December 2026 daily pipeline (PS135–PS137)
+
+Per recording day, with the repo's `.venv\Scripts\python.exe`:
+
+1. `daily_photometry_report.py session <h5> --power-note "..."`: per-session figures and signal QC.
+2. `decode_lick_regressed.py <h5...> --output decoding/<date>/lick_regressed`, then the same with
+   `--extra` (0–3 s and pre-cue windows). Tasks: near/far, left/right, azimuth (3-way L/C/R, added
+   2026-12-23) and six positions. Per-trial cross-validated predictions are written to
+   `predictions/<stem>.json` for confusion matrices (added 2026-12-23).
+3. `summary_position_traces.py <all h5> --output summary/<date> --tag <date>`,
+   `summary_decoding.py --animals ... --output summary/<date> --tag <date>` and
+   `summary_confusion.py --animals ... --output summary/<date> --tag <date>` (row-normalised
+   confusion matrices per animal and cohort, for six positions, distance and azimuth; cue engaged,
+   pre-cue lick-free and cue hit-trial windows; photometry, lick-regressed photometry and licks alone).
+4. `daily_photometry_report.py decks --animals PS135 PS136 PS137`: one deck per animal
+   (`photometry_<animal>_sessions.pptx`: that animal's experiment notes plus rig-wide ones, signal QC,
+   camera QC, per-session figures and its per-day decoding tables) and one cross-animal deck
+   (`photometry_cohort_analysis.pptx`: all notes, QC table, cross-session traces, decoding summaries
+   and tables, confusion matrices, per-day findings and figures, stability/bleaching). This replaced
+   the single `photometry_PS135-137_per_session.pptx` (471 slides by 2026-12-22), following the
+   widefield layout. The old single-deck `deck` command still works.
+
+`helpers/rerun_all_20261223.ps1` reruns every December session after the 0.1.4/0.1.5 analysis
+changes (glitch filter, despiking).
+
 ## Position labels (2026-12-08)
 
 Outputs these scripts produced before 2026-12-08 used position labels read
