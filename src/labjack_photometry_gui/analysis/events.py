@@ -21,6 +21,13 @@ EDGE_GUARD_S = 0.05
 # sample; the cue follows seconds later, so 5 ms is far inside the trial).
 STROBE_SETTLE_S = 0.005
 
+# Event pulses shorter than this are glitches, not events. The rig records rare
+# one-sample (0.2 ms) scans in which every digital line reads high at once
+# (found 2026-12-23; they coincide with electrical spikes on the left detector).
+# The shortest real pulses are about 1.8 ms (licks) and 8 ms (cue, strobe,
+# trial stop); see docs/analysis_decisions.md, "Digital glitches".
+MIN_PULSE_S = 0.001
+
 
 @dataclass
 class SessionEvents:
@@ -72,6 +79,23 @@ def onset_edges(line: np.ndarray) -> np.ndarray:
     return rising_edges(line)
 
 
+def drop_short_pulses(line: np.ndarray, onsets: np.ndarray, min_samples: int) -> np.ndarray:
+    """Keep only onsets whose pulse lasts at least ``min_samples`` samples.
+
+    The pulse ends at the next edge of the opposite polarity. A pulse still
+    active at the end of the recording is kept.
+    """
+    if onsets.size == 0 or min_samples <= 1:
+        return onsets
+    active_low = float(np.mean(line)) > ACTIVE_LOW_DUTY_THRESHOLD
+    offsets = rising_edges(line) if active_low else falling_edges(line)
+    j = np.searchsorted(offsets, onsets, side="right")
+    width = np.full(onsets.size, np.iinfo(np.int64).max, dtype=np.int64)
+    has_end = j < offsets.size
+    width[has_end] = offsets[j[has_end]] - onsets[has_end]
+    return onsets[width >= min_samples]
+
+
 def extract_events(
     session: PhotometrySession,
     reward_window_s: float = 5.0,
@@ -89,9 +113,11 @@ def extract_events(
     """
     fs = session.sample_rate_hz
     guard = round(EDGE_GUARD_S * fs)
+    min_pulse = max(1, round(MIN_PULSE_S * fs))
 
     def onsets(name: str) -> np.ndarray:
-        edges = onset_edges(session.digital(name))
+        line = session.digital(name)
+        edges = drop_short_pulses(line, onset_edges(line), min_pulse)
         return edges[edges >= guard]
 
     reward = onsets("Reward")
@@ -108,7 +134,8 @@ def extract_events(
     # TTLs in the H5 remain usable; only trial starts and position labels are
     # unavailable until that external log is synchronized.
     if "Position_strobe" in session.digital_names:
-        strobe = rising_edges(session.digital("Position_strobe"))
+        strobe_line = session.digital("Position_strobe")
+        strobe = drop_short_pulses(strobe_line, rising_edges(strobe_line), min_pulse)
         strobe = strobe[strobe >= guard]
         position = _latched_position(session, strobe)
     elif all(f"Position_bit {k}" in session.digital_names for k in range(3)):

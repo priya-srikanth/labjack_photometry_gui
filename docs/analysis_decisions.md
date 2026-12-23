@@ -379,6 +379,79 @@ PS113 2026-09-18 (no H5 on the share), the nine-session December summary traces
 and the lick-regressed/LDA decoding (their scripts are only on the rig; rerun
 them there after pulling this fix), and the 9 September grant figures.
 
+### The H5 is the ground truth for events and positions (2026-12-23)
+
+Every analysis reads cues, rewards, licks, trial stops, strobes and spout
+positions from the H5 digital lines through `events.extract_events`. Nothing
+reads the behavior GUI's logs (`Behavior_logs/GB219/<animal>_<stamp>/trials.csv`
+and `events.csv`); they are a cross-check only.
+
+**Cross-check against the behavior logs (all 31 full December sessions, behavior
+GUI `..._Teensy_v50.py`).** Each log was aligned to its H5 by the sync pulses
+(the log records every sync with `device_t_ms`; residual about 0.1 ms after a
+linear clock fit). Every log cue then matches an H5 cue, and the log's `pos_idx`
+equals the H5 position bits at that cue for 100 % of trials. There is no
+position offset in v50 logs. Earlier behavior-GUI versions were not checked.
+
+**Do not pair log rows with H5 cues by row number.** Every H5 begins with a
+one-sample glitch (see below) about 0.03 s in, before the behavior GUI starts a
+trial. `EDGE_GUARD_S` already ignores it, but a row-by-row pairing that keeps it
+shifts every trial by one: positions then agree on only about 83 % of trials,
+wrong exactly at the first trial of each block. That looks like a position
+off-by-one but is only a pairing error. Align by time (sync) instead.
+
+**Phantom rows in `trials.csv`.** PS136 2026-12-22 has two zero-length rows
+(start = end, neither hit nor miss) that reuse trial IDs 78 and 79. The real
+trials appear once in `events.csv` and the H5. If a log is ever used, drop rows
+with `device_trial_start_ms == device_trial_end_ms` and `hit == miss == 0`.
+
+### Digital glitches: one-sample all-high scans (found 2026-12-23)
+
+**What.** Rarely, one scan (0.2 ms) reads every digital line high at once: Sync,
+the three position bits, lick, cue, reward, trial stop and strobe. Real pulses are
+much longer: cue, strobe and trial stop about 8–10 ms, reward ≥ 40 ms, licks ≥
+1.8 ms (9 samples). Each glitch therefore looked like a cue, reward, trial stop
+and strobe at the same instant, with position code 7.
+
+**Where.** Present at the start of every recording, and mid-session in PS135
+2026-12-14 (1), 2026-12-16 (1), 2026-12-22 (3) and PS137 2026-12-17 (1). On
+2026-12-22 every mid-session glitch fell within 1.4 ms of an electrical spike
+on the left detector inputs (next section), so both come from the same
+transient. The H5 records what the LabJack read; the acquisition GUI is not at
+fault and was not changed.
+
+**Effect before the fix.** Each mid-session glitch added a fake trial (1–3 per
+affected session out of 300–530). For example, PS135 2026-12-22 had 530 cues
+instead of the log's 527.
+
+**Rule.** `extract_events` ignores event pulses shorter than `MIN_PULSE_S` =
+1 ms (5 samples), on every event line and the strobe. After the fix, the cue,
+strobe and reward counts equal the behavior log's in the affected sessions.
+Tested in `tests/test_events_glitch.py`.
+
+### Left-detector electrical spikes (found 2026-12-22)
+
+**What.** Single-sample spikes of 0.3–1 V on the raw `L_470_detect` input,
+often in 5–15 s trains with spikes 10–20 ms apart that also hit `L_565_detect`.
+The steady light level, the LED drive monitors (`470/565_freq_mod_out`) and the
+right detectors are unaffected, so they are electrical pickup, not light. After
+demodulation each one is a ±10–30 % blip lasting about 50 ms.
+
+**When.** Counted with `scripts/reporting/helpers/burst_check.py`
+(|robust z| > 8 on the 470 envelope): 1–9 per session on the left (and 1–6 on
+the right) in every session from 12/4 to 12/21, then 34 (PS135), 13 (PS136) and
+24 (PS137) on 2026-12-22, left only. That was the day the behavior cameras were
+moved and a USB hub was installed.
+
+**Not related to:** commanded spout moves (position-bit changes), cue, reward,
+trial stop, strobe or camera sync (all at chance), or a consistent spout
+position. Licks: at chance in two of three animals. Uncommanded SMC02 spout
+moves are not ruled out; the H5 does not record them.
+
+**Effect.** About 2–3 brief blips per 10 min, mostly early in a session: small
+for trial averages and decoding. Despiking the raw signal before demodulation
+would remove them; not yet done.
+
 ### Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`

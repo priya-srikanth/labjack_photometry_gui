@@ -1,7 +1,18 @@
 # Changelog
 
-Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`). Acquisition, saving
-(HDF5 format) and the LabJack/mock backends are unchanged in all of these versions.
+Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0.1.4, the
+analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
+unchanged in all of these versions.
+
+## 0.1.4 (2026-12-23), analysis only
+
+- **Event pulses shorter than 1 ms are ignored** (`events.MIN_PULSE_S`). Rare one-sample
+  scans read every digital line high at once; each one used to add a fake cue, reward,
+  trial stop and strobe (position 7). Affected PS135 2026-12-14, 12-16, 12-22 and PS137
+  2026-12-17 (1–3 fake trials each). Counts now match the behavior logs. The GUI is unchanged.
+- Documented in `docs/analysis_decisions.md`: the H5 is the ground truth; behavior logs
+  match it once aligned by sync (pairing by row number gives a false off-by-one); the
+  glitches; and the 2026-12-22 left-detector electrical spikes.
 
 ## 0.1.3 (2026-12-22)
 
