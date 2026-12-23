@@ -449,8 +449,28 @@ position. Licks: at chance in two of three animals. Uncommanded SMC02 spout
 moves are not ruled out; the H5 does not record them.
 
 **Effect.** About 2–3 brief blips per 10 min, mostly early in a session: small
-for trial averages and decoding. Despiking the raw signal before demodulation
-would remove them; not yet done.
+for trial averages and decoding, but up to ±44 % in a single 4 Hz envelope
+sample.
+
+**Rule (2026-12-23, version 0.1.5): despike the raw trace before
+demodulation.** `demodulate.despike` compares each raw sample with the mean of
+its two neighbours and replaces samples beyond `DemodulationConfig.despike_z` =
+10 robust SD by linear interpolation. On these carriers the clean difference is
+a few mV (99.999th percentile about 4.5 robust SD), while the spikes are
+100–1000 robust SD, so the cut-off has a wide margin on both sides. Applied in
+`pipeline.demodulate_cached` (all session figures and decoding) and in
+`quality.channel_signal` (signal QC). Measured effect:
+
+| Session, channel | Samples replaced | Envelope change: median / 99.9th pct / max |
+|---|---|---|
+| PS137 2026-12-21, all four (clean) | 4–24 | 0 % / ≤ 0.01 % / ≤ 3 % |
+| PS136 2026-12-22, L_470 (noisy) | 4,708 (0.014 %) | 0 % / 6.0 % / 44 % |
+| PS136 2026-12-22, L_565 (noisy) | 1,133 | 0 % / 0.6 % / 4.3 % |
+
+Because `despike_z` is part of the demodulation config, it is part of the cache
+key, so every cached envelope is recomputed after this change and all sessions
+must be rerun. Set `despike_z = 0` to reproduce earlier outputs. Tested in
+`tests/test_despike.py`.
 
 ### Checkout consolidation
 

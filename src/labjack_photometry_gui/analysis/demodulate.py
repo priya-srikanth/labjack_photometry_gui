@@ -122,6 +122,42 @@ def suggest_demod_params(
     return DemodParams(nperseg=nperseg, noverlap=nperseg - step, sample_rate_hz=sample_rate_hz)
 
 
+def despike(trace: np.ndarray, z_threshold: float = 10.0) -> tuple[np.ndarray, int]:
+    """Replace isolated electrical spikes in a raw detector trace.
+
+    Each sample is compared with the mean of its two neighbours. On these
+    carriers (211/331 Hz at 5 kHz) that difference is a few mV on clean data
+    (99.999th percentile about 4.5 robust SD), while the electrical spikes found
+    on 2026-12-22 deviate by 100-1000 robust SD. Samples beyond
+    ``z_threshold`` robust SD are replaced by linear interpolation from the
+    nearest unflagged samples. A spike also flags its two neighbours (they
+    deviate by half the spike), so about three samples are replaced per spike.
+
+    Args:
+        trace: Raw detector voltage.
+        z_threshold: Robust-z cut-off; ``<= 0`` disables despiking.
+
+    Returns:
+        ``(cleaned, n_replaced)``. ``trace`` itself is not modified.
+    """
+    x = np.asarray(trace, dtype=float)
+    if z_threshold <= 0 or x.size < 3:
+        return x, 0
+    resid = np.zeros_like(x)
+    resid[1:-1] = x[1:-1] - 0.5 * (x[:-2] + x[2:])
+    mad = 1.4826 * np.median(np.abs(resid[1:-1] - np.median(resid[1:-1])))
+    if not np.isfinite(mad) or mad <= 0:
+        return x, 0
+    bad = np.abs(resid) > z_threshold * mad
+    n_bad = int(bad.sum())
+    if n_bad == 0:
+        return x, 0
+    good = np.flatnonzero(~bad)
+    out = x.copy()
+    out[bad] = np.interp(np.flatnonzero(bad), good, x[good])
+    return out, n_bad
+
+
 def spectrogram_demodulate(
     trace: np.ndarray,
     carrier_hz: float,

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "labjack-photometry-gui"
-version = "0.1.4"
+version = "0.1.5"
 description = "Python GUI for LabJack T7 fiber photometry acquisition and LED modulation."
 readme = "README.md"
 requires-python = ">=3.11"

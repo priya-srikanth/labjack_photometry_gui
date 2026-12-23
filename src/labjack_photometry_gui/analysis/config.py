@@ -16,6 +16,10 @@ class DemodulationConfig:
     nearest_bins: int = 2
     min_carrier_separation_bins: float = 8.0
     lockin_lowpass_hz: float = 4.0
+    # Robust-z threshold for removing single-sample electrical spikes from the
+    # raw detector trace before demodulation (0 disables). See
+    # docs/analysis_decisions.md, "Left-detector electrical spikes".
+    despike_z: float = 10.0
 
 
 @dataclass(frozen=True)

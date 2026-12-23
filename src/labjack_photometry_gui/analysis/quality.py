@@ -18,7 +18,9 @@ import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
 from labjack_photometry_gui.analysis.carrier_qc import measure_carriers
+from labjack_photometry_gui.analysis.config import DemodulationConfig
 from labjack_photometry_gui.analysis.demodulate import (
+    despike,
     dominant_oscillation,
     lockin_envelope,
     settling_samples,
@@ -126,7 +128,8 @@ def channel_signal(
         The trace plus the measurements that justify using it.
     """
     fs = session.sample_rate_hz
-    raw = session.analog(channel)
+    # Same spike removal as the canonical demodulation (AnalysisConfig default).
+    raw, _n_despiked = despike(session.analog(channel), DemodulationConfig().despike_z)
 
     if carrier_hz is None:
         rows = [

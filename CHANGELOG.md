@@ -4,6 +4,15 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## 0.1.5 (2026-12-23), analysis only
+
+- **Raw detector traces are despiked before demodulation** (`demodulate.despike`,
+  `DemodulationConfig.despike_z` = 10 robust SD; 0 disables). Removes the single-sample
+  electrical spikes found on the left detectors from 2026-12-22. Clean channels are
+  essentially untouched (4–29 samples per session; median envelope change 0 %). Applied in
+  the cached canonical demodulation and in the signal-QC trace. Changes the demodulation
+  cache key, so all sessions are recomputed. The GUI is unchanged.
+
 ## 0.1.4 (2026-12-23), analysis only
 
 - **Event pulses shorter than 1 ms are ignored** (`events.MIN_PULSE_S`). Rare one-sample

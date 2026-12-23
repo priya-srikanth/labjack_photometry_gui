@@ -16,6 +16,7 @@ import numpy as np
 
 from .config import AnalysisConfig
 from .demodulate import (
+    despike,
     lockin_envelope,
     rolling_dff,
     rolling_f,
@@ -73,6 +74,7 @@ def demodulate_cached(session: PhotometrySession, channel: str, carrier_hz: floa
             return saved["envelope"], saved["time_s"], float(saved["rate_hz"]), True
 
     cfg = config.demodulation
+    raw, _n_despiked = despike(session.analog(channel), cfg.despike_z)
     if cfg.method == "spectrogram":
         carriers = sorted(set(session.active_carriers_hz) | {float(carrier_hz)})
         params = suggest_demod_params(
@@ -80,13 +82,13 @@ def demodulate_cached(session: PhotometrySession, channel: str, carrier_hz: floa
             cfg.min_carrier_separation_bins,
         )
         envelope, time_s = spectrogram_demodulate(
-            session.analog(channel), carrier_hz, session.sample_rate_hz, params,
+            raw, carrier_hz, session.sample_rate_hz, params,
             nnearest=cfg.nearest_bins,
         )
         rate_hz = params.output_rate_hz
     elif cfg.method == "lockin":
         envelope = lockin_envelope(
-            session.analog(channel), carrier_hz, session.sample_rate_hz,
+            raw, carrier_hz, session.sample_rate_hz,
             lowpass_hz=cfg.lockin_lowpass_hz,
         )
         step = max(1, round(session.sample_rate_hz / cfg.target_rate_hz))
