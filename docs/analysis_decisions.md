@@ -472,7 +472,16 @@ key, so every cached envelope is recomputed after this change and all sessions
 must be rerun. Set `despike_z = 0` to reproduce earlier outputs. Tested in
 `tests/test_despike.py`.
 
-### Checkout consolidation
+#### Strobe missing or stuck (2026-12-23)
+
+PS135 2026-12-23: `Position_strobe` (MIO0) was high for the entire recording, with no edges,
+while the position bits changed normally (73 blocks, all six positions). A floating LabJack
+input reads high, so the likeliest cause is a loose strobe wire. `extract_events` now uses
+the bits at each cue whenever the strobe has no valid pulses. Validation: the cue-time bits
+equal the strobe-latched position on 527/527, 460/460, 533/533 and 446/446 trials (PS135,
+PS136, PS137 12/22; PS135 12/16), and the nearest bit change to any cue is 2.1 s. Trial-start
+times are not available for such a session; `trial_start_s` holds the cue times.
+## Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`
 is the authoritative checkout. All future edits, commits, analysis-config

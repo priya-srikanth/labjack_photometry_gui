@@ -4,6 +4,15 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## 0.1.6 (2026-12-23), analysis only
+
+- **Positions fall back to the bits at each cue when the strobe never pulses.** On PS135
+  2026-12-23 the `Position_strobe` line read high for the whole session, so no trial had a
+  position and decoding found 0 trials. `extract_events` now reads the three position bits
+  at each cue whenever the strobe has no valid pulses, as it already did when the strobe
+  channel was not recorded. Checked on PS135-137 2026-12-22 and PS135 2026-12-16: the
+  cue-time bits matched the strobe-latched position on every trial, and every bit change
+  was at least 2.1 s from a cue. Sessions with a working strobe are unchanged.
 ## 0.1.5 (2026-12-23), analysis only
 
 - **Raw detector traces are despiked before demodulation** (`demodulate.despike`,

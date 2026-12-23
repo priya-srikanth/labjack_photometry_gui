@@ -133,12 +133,20 @@ def extract_events(
     # will be recovered from the separately saved behavior log).  Behavioral
     # TTLs in the H5 remain usable; only trial starts and position labels are
     # unavailable until that external log is synchronized.
+    has_bits = all(f"Position_bit {k}" in session.digital_names for k in range(3))
+    strobe = np.array([], dtype=int)
     if "Position_strobe" in session.digital_names:
         strobe_line = session.digital("Position_strobe")
         strobe = drop_short_pulses(strobe_line, rising_edges(strobe_line), min_pulse)
         strobe = strobe[strobe >= guard]
+    if strobe.size:
         position = _latched_position(session, strobe)
-    elif all(f"Position_bit {k}" in session.digital_names for k in range(3)):
+    elif has_bits:
+        # No usable strobe: MIO0 not recorded, or recorded but never pulsing
+        # (PS135 2026-12-23: line held high all session).  Reading the bits at
+        # each cue matched the strobe-latched position on every trial of the
+        # four sessions checked (PS135-137 12/22, PS135 12/16); bit changes
+        # were all at least 2.1 s from a cue.
         # The behavior controller holds the position bits continuously.  When
         # MIO0 was disabled, the code sampled at cue is therefore still an
         # exact per-trial position label.  Cue times act only as position
