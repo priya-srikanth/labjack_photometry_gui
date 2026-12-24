@@ -145,7 +145,9 @@ def cmd_note(a) -> int:
     path = settings().output.notes_file
     date = a.date or _today()
     entry = f"- {date[:4]}-{date[4:6]}-{date[6:]} | {a.who} | {' '.join(a.text).strip()}"
-    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else [
+    raw = path.read_bytes().decode("utf-8") if path.exists() else ""
+    newline = "\r\n" if "\r\n" in raw else "\n"  # keep the file's line endings
+    lines = raw.splitlines() if raw else [
         "# Experiment notes and errors", "", "## Log", ""]
     try:
         at = lines.index("## Log") + 1
@@ -158,7 +160,7 @@ def cmd_note(a) -> int:
     if a.dry_run:
         print(f"[dry run] would add to {path}:\n{entry}")
         return 0
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path.write_bytes((newline.join(lines) + newline).encode("utf-8"))
     print(f"Added to {path}:\n{entry}\n(The decks show it next time they are built.)")
     return 0
 
@@ -170,7 +172,7 @@ def cmd_settings(a) -> int:
 
     print(f"# settings file: {settings_path() or '(none: code defaults)'}")
     data = settings().to_dict()
-    print(yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=None))
+    print(yaml.safe_dump(data, sort_keys=False, allow_unicode=True, default_flow_style=False))
     return 0
 
 
