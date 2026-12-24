@@ -22,7 +22,8 @@ defines demodulation and normalization order, event semantics, session and
 channel inclusion, pooling weights, spout-position recoding, display windows,
 artifact controls, output organization, and interpretation limitations.
 
-The executable record is under `scripts/reporting`. If prose and code diverge,
+The executable record is under `scripts/archive/2026-09_reporting` (September) and the
+`labjack_photometry_gui.reporting` package (December daily reports). If prose and code diverge,
 stop and reconcile them before generating a new canonical deck; neither should
 silently override the other.
 

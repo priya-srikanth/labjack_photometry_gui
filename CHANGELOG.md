@@ -4,7 +4,53 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
-## Unreleased (2026-12-24), docs and helpers only
+## 0.2.0 (2026-12-24), analysis tooling only
+
+Restructure for "change one thing, everything follows". No change to acquisition (GUI,
+hardware backends, HDF5 format, GUI config files, launchers) and none to analysis numerics:
+re-running PS135 2026-12-24 and PS137 2026-12-23 reproduced the server's session metrics, event
+counts and decoding accuracies exactly.
+
+- **One settings file.** `config/analysis.yaml` now also holds the server and local folders,
+  the animal list and colours, the default power note, size thresholds for summaries/decoding,
+  per-session decode start minutes, the rig's carriers and decoding channel order, and the
+  event filters (`min_pulse_s`, `sync_gap_s`, edge guard, strobe settle). Code reads them with
+  `analysis.config.settings()`; nothing re-types them (43 scripts hard-coded `N:\...` paths).
+  `PHOTOMETRY_SETTINGS=<file>` / `photometry --settings <file>` points everything at another
+  file (e.g. a scratch output folder). Misspelt keys are an error. `events.MIN_PULSE_S` etc.
+  remain importable.
+- **`photometry` command** (`photometry --help`; or `python -m labjack_photometry_gui.cli`):
+  `archive`, `analyze`, `daily`, `summary`, `decks`, `check-logs`, `trial-starts`, `spikes`,
+  `camera-qc`, `avi-check`, `note`, `settings`. Double-click wrappers in the repo root:
+  `archive_recordings.bat`, `analyze_session.bat`, `daily_summary.bat`, `photometry_prompt.bat`.
+- **Archive** (`analysis/archive.py`) automates the H5 and camera copy: refuses to run if the
+  server is unreachable, deletes a local file only after a size + SHA-256 match, logs every
+  file (`verify_h5_<date>.tsv`, `verify_cam_<date>_<animal>.tsv`; now always
+  `name, size, sha256, MATCH|MISMATCH, time`), skips an H5 written in the last 3 minutes,
+  `--dry-run`. Camera QC (dropped frames, AVI check) runs before the copy; the summary gets an
+  `_<animal>` suffix when the date already has one, and both its .txt and .csv are copied.
+- **Daily reporting moved into the package** (`labjack_photometry_gui.reporting`): session
+  report, standardized figures (from `analyze_ps113_20260915.py`), decks, decoding, summaries,
+  findings. The scripts in `scripts/reporting/`, `scripts/reporting/helpers/` and `scripts/qc/`
+  are thin wrappers with their original arguments. New output overrides:
+  `summary_decoding.py --root`, `summary_confusion.py --decoding-root` (replaces the
+  `CONF_DECODING` environment variable), `write_findings.py --root`.
+- Behavior-log alignment and trial starts moved to `analysis/behavior_log.py` (same results;
+  the pulse-width rule now follows `events.min_pulse_s`). Camera QC and the AVI check moved to
+  `analysis/camera_qc.py`; raw spike counts to `analysis/quality.raw_spike_counts`.
+- Small behaviour changes: `--power-note` is optional (default `cohort.default_power_note`;
+  `photometry analyze` reuses a session's earlier note when re-run); the decks now show the
+  camera QC rows of every animal archived that day (previously only the first animal's CSV
+  was read); the standardized figures share the 200-Hz demodulation cache with the overlays
+  (carriers as floats from the settings; same values).
+- One-off investigations, dated reruns and the September report drivers moved unchanged to
+  `scripts/archive/` (index: `scripts/archive/INDEX.md`). `scripts/reporting/README.md` became
+  `docs/developer.md`; the top-level README has a "Daily use" section.
+- `scikit-learn` added to the `analysis` extras (the decoders always needed it).
+- Tests: archive safety (match/mismatch/truncation/copy error/dry run/unreachable server/file
+  still recording/camera end-to-end) and settings overrides.
+
+## 2026-12-24, docs and helpers only (after 0.1.8)
 
 - No code changes to the GUI or the analysis package.
 - `docs/analysis_decisions.md`: the one-sample all-high glitch also reads full scale (10.117 V)

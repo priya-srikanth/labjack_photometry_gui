@@ -76,7 +76,7 @@ checks. They do not change demodulation or cached data:
 ```powershell
 $env:PHOTOMETRY_470_SMOOTH_MS = "150"
 $env:PHOTOMETRY_POSITION_OVERLAY_LW = "1.6"
-python scripts/reporting/cross_session_relative_pooling.py
+python scripts/archive/2026-09_reporting/cross_session_relative_pooling.py
 ```
 
 The committed 470 smoothing default remains 80 ms. Any non-default value must

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "labjack-photometry-gui"
-version = "0.1.8"
+version = "0.2.0"
 description = "Python GUI for LabJack T7 fiber photometry acquisition and LED modulation."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -29,10 +29,12 @@ analysis = [
     "Pillow>=10.0",
     "python-pptx>=1.0",
     "PyYAML>=6.0",
+    "scikit-learn>=1.3",
     "scipy>=1.11",
 ]
 
 [project.scripts]
+photometry = "labjack_photometry_gui.cli:main"
 photometry-gui = "labjack_photometry_gui.app:main"
 photometry-h5-check = "labjack_photometry_gui.diagnostics:main"
 photometry-demod-check = "labjack_photometry_gui.demodulation:main"

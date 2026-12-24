@@ -375,13 +375,13 @@ the remaining 3 % is unexplained.
 **What was done on 2026-12-08.** All per-position session figures (19 sessions),
 the December position overlays, the pooled and retraction figures and the
 standing decks were regenerated with the fixed reader
-(`scripts/reporting/regen_fixed_labels_20261208/`; outputs in
+(`scripts/archive/regen_fixed_labels_20261208/`, formerly under `scripts/reporting/`; outputs in
 `Photometry/sessions_fixed_labels_20261208/`,
 `Photometry/pooled_fixed_labels_20261208/` and `*_fixed_labels_20261208.pptx`).
 The old per-position outputs, the December LDA decoding outputs and the
 original decks were deleted (list:
 `Photometry/sessions_fixed_labels_20261208/DELETED_incorrect_outputs_20261208.md`).
-Corrected decoding: `scripts/decoding/grant_decoder_position.py`. Not redone:
+Corrected decoding: `scripts/archive/2026-12_investigations/grant_decoder/grant_decoder_position.py`. Not redone:
 PS113 2026-09-18 (no H5 on the share), the nine-session December summary traces
 and the lick-regressed/LDA decoding (their scripts are only on the rig; rerun
 them there after pulling this fix), and the 9 September grant figures.
@@ -512,8 +512,8 @@ PS136 2026-12-23 had the same fault (strobe high all session). Cause found by th
 experimenter: a Thorlabs clamp placed on the LabJack breakout board near the strobe
 connections that day; moving it back fixed the strobe before PS137.
 
-Trial starts from the behavior log (0.1.7): `scripts/qc/trial_starts_from_log.py
-<h5 stem>:<log folder>` aligns the behavior log to the H5 by the sync pulses and writes
+Trial starts from the behavior log (0.1.7): `photometry trial-starts <h5 stem>:<log folder>`
+(same as `scripts/qc/trial_starts_from_log.py`; code in `analysis/behavior_log.py`) aligns the behavior log to the H5 by the sync pulses and writes
 `<stem>_trial_starts_from_log.csv` in the session folder (per H5 cue: the log's
 `trial_start`, spout starts moving, and `position`, spout arrived, on the H5 clock). On
 PS137 12/23, whose strobe worked, the strobe coincides with the log's `position` event
@@ -626,7 +626,8 @@ definition. Reward and first-lick-after-reward may use different limits. The
 565 reporting window is -1 to +3.5 s; fast 470 lick views remain -1 to +1 s.
 These are display windows and do not modify the underlying demodulated trace.
 
-The reporting implementation is preserved under `scripts/reporting`. Those
+The September reporting implementation is preserved under `scripts/archive/2026-09_reporting`
+(the December daily reporting is the `labjack_photometry_gui.reporting` package). Those
 scripts create session figures, the duration-weighted selected pools,
 trial-stop sensitivity figures, and the two canonical decks. Generated PNG,
 JSON, cache, H5, and PPTX outputs remain outside Git.

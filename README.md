@@ -10,6 +10,72 @@ The app can:
 - Save/load editable rig configs, channel maps, display order, and output settings.
 - Run in mock mode without hardware.
 
+## Daily Use
+
+Everything below runs on the rig computer from this folder. Each step has a file you can
+double-click (in this folder) and a command you can type. To type commands, double-click
+`photometry_prompt.bat`; it opens a window where `photometry ...` works. Every command
+explains itself with `--help`, e.g. `photometry archive --help`.
+
+**1. Record.** Double-click `launch_photometry_gui.bat` (see "Using The GUI" below).
+
+**2. Archive each animal after its session** (`archive_recordings.bat`, or `photometry archive PS137`).
+Copies the animal's H5 from `C:\Users\SabatiniLab\data` to the server, moves its camera files
+from `C:\camera` into `C:\camera\<date>\<animal>`, checks them for dropped frames and broken AVI
+files, and copies them to the server. Every file is checked after copying (same size and same
+SHA-256 checksum); only then is the local copy deleted. A file that does not match is kept and
+reported. If the N: drive is not connected, nothing happens. Add `--dry-run` to see what it
+would do without changing anything (the .bat file always shows this first and asks).
+
+**3. Analyse each animal** (`analyze_session.bat`, or `photometry analyze PS137`).
+Session figures and signal QC, a count of electrical spikes, spout-position decoding and the
+day's findings. About 15-25 minutes per animal. Add a note about laser power or gain with
+`--power-note "470 ~50 uW, gain 10"`; it is shown in the decks. To redo every session after an
+analysis change: `photometry analyze all` (many hours; keeps each session's power note).
+
+**4. End of the day** (`daily_summary.bat`, or `photometry summary`).
+Cross-session summary figures, decoding summaries and confusion matrices, then one PowerPoint
+deck per animal (`photometry_PS137_sessions.pptx`) and the cohort deck
+(`photometry_cohort_analysis.pptx`).
+
+(`photometry daily PS137` does steps 2 and 3 in one go.)
+
+**Where the results are** (`N:\MICROSCOPE\Priya\Photometry`):
+
+| Folder or file | Contents |
+| --- | --- |
+| `data\` | the H5 recordings and the copy-check logs `verify_h5_<date>.tsv` |
+| `sessions\<animal>\<date>\<recording>\` | per-session figures and QC numbers |
+| `decoding\<date>\lick_regressed\` | decoding results and `findings.txt` |
+| `summary\<date>\` | cross-session figures and confusion matrices |
+| `photometry_<animal>_sessions.pptx`, `photometry_cohort_analysis.pptx` | the decks |
+| `experiment_notes.md` | the experiment notes shown in the decks |
+| `N:\MICROSCOPE\Priya\Behavior_cameras\photometry\<date>\<animal>\` | camera videos, plus the day's dropped-frame summary and copy-check logs |
+
+**Add an experiment note** (something that happened to an animal, the rig or a recording):
+
+```
+photometry note --who PS137 "Lick detector unplugged for 2 min at minute 40"
+```
+
+Use `--who rig` or `--who analysis` for notes that apply to everyone; `--date 20261223` for an
+earlier day. Notes appear in the decks the next time they are built. (You can also edit
+`experiment_notes.md` directly; one line per entry, newest first.)
+
+**Behavior logs and the position strobe.** To cross-check a behavior log against its H5:
+`photometry check-logs PS137_20261222_173617:PS137_20261222_173628` (recording name, then log
+folder name). If the strobe failed, run `photometry trial-starts <recording>:<log folder>`
+before `analyze`.
+
+**Change a setting** (a server folder, the list of animals, the default power note, an event
+filter...): open `config\analysis.yaml` in a text editor (e.g. Notepad), change the value, save.
+Every command uses the new value from then on. `photometry settings` shows what is in effect.
+The comments in the file say what each setting does; the event filters and signal-processing
+settings change results, so read `docs/analysis_decisions.md` before changing those.
+
+If something goes wrong, the command prints what happened and stops; nothing is deleted unless
+its server copy was verified. Code details for developers: [docs/developer.md](docs/developer.md).
+
 ## Current Rig Defaults
 
 The committed startup config is `config/default_gui_config.json`. It loads automatically on launch.
@@ -184,9 +250,11 @@ Quick recording checks:
 
 ## Offline Analysis
 
-The reusable acquisition and analysis package lives under `src`. The
-rig-specific, auditable reporting scripts used for the September 2026 session
-and pooled decks live under `scripts/reporting`; see
+The reusable acquisition and analysis package lives under `src`. The daily
+PS135+ reports are the `labjack_photometry_gui.reporting` package, run by the
+`photometry` command ("Daily Use" above; code layout in
+[docs/developer.md](docs/developer.md)). The September 2026 report scripts are
+kept in `scripts/archive/2026-09_reporting`; see
 `docs/findings_index.md`, `docs/analysis_decisions.md`, and the dated session
 notes for findings, inclusion rules, event definitions, time windows, and
 position recoding.
@@ -209,7 +277,10 @@ its extras with `pip install -e .[analysis]` (matplotlib, pandas, scipy).
 | `pooling` | Combine sessions and animals, averaging per session before across sessions. |
 | `summary` | Compare one event-aligned response across excitation conditions, mixing modulated and constant-illumination recordings. |
 | `plots` | Event-aligned, carrier time-course and pooled-grid figures. |
-| `config` | One versioned YAML schema for demodulation, normalization, alignment, behavior, and output paths. |
+| `config` | All settings: one YAML file (`config/analysis.yaml`) for folders, animals, rig channels, event filters, demodulation, normalization, alignment and behavior; read with `settings()`. |
+| `archive` | Copy recordings to the server, verify size + SHA-256, then delete local copies. |
+| `behavior_log` | Behavior logs on the H5 clock: cross-check and trial starts. |
+| `camera_qc` | Dropped frames and AVI integrity for the behavior cameras. |
 | `pipeline` | Canonical cached preprocessing plus source and software provenance. |
 
 ```powershell
@@ -267,6 +338,8 @@ mistakes that motivated them: [docs/analysis_decisions.md](docs/analysis_decisio
 - [Design notes](docs/design.md)
 - [Empirical carrier QC and routing](docs/empirical_carrier_qc.md)
 - [Analysis decisions and pitfalls](docs/analysis_decisions.md)
+- [Developer guide: analysis code, commands, settings](docs/developer.md)
+- [Archived one-off scripts](scripts/archive/INDEX.md)
 - [Session notes, 8 Sept 2026](docs/session_notes_20260908.md)
 - [Rig commissioning notes, 11 Sept 2026](docs/session_notes_20260911.md)
 
