@@ -98,12 +98,16 @@ def main() -> int:
                             n_sessions=len(pairs), n_trials=int(counts.sum()),
                             balanced_acc=float(np.nanmean(np.diag(cm))), matrix=cm.round(4).tolist())
                     any_data = True
-                    ax.imshow(cm, vmin=0, vmax=max(0.6, float(np.nanmax(cm))), cmap="Blues")
+                    # magma, as in the widefield pipeline's confusion matrices (dark = low, yellow = high)
+                    # one fixed scale per task (all panels comparable): 2.5x chance, capped at 1
+                    # (six positions 0-0.42, azimuth 0-0.83, near/far 0-1)
+                    vmax = min(1.0, 2.5 / len(labels))
+                    ax.imshow(cm, vmin=0, vmax=vmax, cmap="magma")
                     for i in range(len(labels)):
                         for j in range(len(labels)):
                             if np.isfinite(cm[i, j]):
                                 ax.text(j, i, f"{cm[i, j]:.2f}", ha="center", va="center", fontsize=7 if len(labels) > 3 else 9,
-                                        color="white" if cm[i, j] > 0.45 else "black")
+                                        color="black" if cm[i, j] > 0.6 * vmax else "white")
                     ax.set_xticks(range(len(labels)), names, rotation=45 if len(labels) > 3 else 0, fontsize=7)
                     ax.set_yticks(range(len(labels)), names, fontsize=7)
                     acc = np.nanmean(np.diag(cm))

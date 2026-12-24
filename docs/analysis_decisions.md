@@ -517,6 +517,15 @@ Cue and reward counts are unchanged (PS135 12/22: 527 cues, 450 rewards, matchin
 behavior log). Signal-QC measures (light level, within-session drop) still use the whole
 recording.
 
+**Restarted behavior sessions (0.1.8, 2026-12-24).** When the behavior program is stopped and
+restarted while photometry keeps recording, the H5 holds several sync runs. The Sync train is
+split at gaps longer than `SYNC_GAP_S` = 5 s (normal spacing 0.25-0.5 s) into
+`SessionEvents.sync_segments_s`; events are kept only inside a segment, so the runs are
+concatenated and the sync-free gap is spliced out. Trial numbering simply continues across
+runs, since trials come from the H5. First case: PS135 2026-12-24 (behavior logs
+`PS135_...` and `PS135_2_...`), runs 9.5-349.7 s and 404.0-6356.5 s, 54.5 s gap with no
+cues or rewards (43 licks dropped). Run 1 had the mouth mispositioned (experiment notes).
+
 ## Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`

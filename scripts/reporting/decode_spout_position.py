@@ -292,10 +292,11 @@ def plot(results, confusions, tres_all, outdir: Path, tag: str):
             cm = confusions[(s, a)]
             cmn = cm / cm.sum(1, keepdims=True).clip(1)
             ax = axes[i, j]
-            ax.imshow(cmn, vmin=0, vmax=max(0.5, cmn.max()), cmap="Blues")
+            vmax = 2.5 / 6  # fixed: 2.5x chance for six positions, same scale as summary_confusion.py
+            ax.imshow(cmn, vmin=0, vmax=vmax, cmap="magma")  # widefield pipeline's confusion colormap
             for (u, v), val in np.ndenumerate(cmn):
                 ax.text(v, u, f"{val:.2f}", ha="center", va="center", fontsize=7,
-                        color="white" if val > 0.35 else "k")
+                        color="k" if val > 0.6 * vmax else "white")
             ax.set_xticks(range(6)); ax.set_yticks(range(6))
             ax.set_xticklabels(names, rotation=45, ha="right", fontsize=8); ax.set_yticklabels(names, fontsize=8)
             ax.set_title(f"{s.split('_')[0]} {a}", fontsize=10)

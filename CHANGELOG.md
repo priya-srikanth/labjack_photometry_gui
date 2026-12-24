@@ -4,6 +4,17 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## 0.1.8 (2026-12-24), analysis only
+
+- **Restarted behavior sessions within one recording.** The sync window is now split into
+  segments at any gap in the Sync train longer than `SYNC_GAP_S` = 5 s (normal spacing is at
+  most 0.5 s); events are kept only inside a segment, so the runs are analysed together and
+  the sync-free gap is spliced out (`SessionEvents.sync_segments_s`). PS135 2026-12-24: two
+  runs (9.5-349.7 s and 404.0-6356.5 s, 54.5 s gap); 469 cues, 450 rewards. Single-run
+  sessions are unchanged (PS135 12/22: one segment, 527 cues, 450 rewards).
+- Confusion matrices use the widefield pipeline's `magma` colormap on one fixed scale per
+  task (2.5x chance, capped at 1: six positions 0-0.42, azimuth 0-0.83, near/far 0-1).
+
 ## 0.1.7 (2026-12-23), analysis only
 
 - **Events are restricted to the behavior session**, from the first Sync pulse to the end

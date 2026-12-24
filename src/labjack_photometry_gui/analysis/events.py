@@ -30,6 +30,11 @@ STROBE_SETTLE_S = 0.005
 # trial stop); see docs/analysis_decisions.md, "Digital glitches".
 MIN_PULSE_S = 0.001
 
+# Sync pulses come every 0.25-0.5 s while the behavior program runs. A longer gap
+# means the behavior session was stopped and restarted within one recording
+# (PS135 2026-12-24: 54.5 s gap); events in the gap are not part of any session.
+SYNC_GAP_S = 5.0
+
 
 @dataclass
 class SessionEvents:
@@ -48,6 +53,9 @@ class SessionEvents:
     # (start, end) of the behavior session on the H5 clock: first Sync onset to
     # the end of the last Sync pulse.  None when the recording has no Sync train.
     sync_window_s: tuple[float, float] | None = None
+    # The sync-covered segments, split at gaps longer than SYNC_GAP_S (one segment
+    # per behavior run; several when the behavior session was restarted mid-recording).
+    sync_segments_s: tuple[tuple[float, float], ...] = ()
 
     @property
     def positions(self) -> list[int]:
@@ -127,13 +135,19 @@ def extract_events(
 
     # Analyse only the behavior session: from the first Sync pulse to the end of
     # the last one.  Events recorded before the behavior program starts (setup,
-    # manual water flushes) or after it stops are not part of the session.
-    window = _sync_window(session, guard, min_pulse)
+    # manual water flushes) or after it stops are not part of the session.  A
+    # behavior session restarted within one recording gives several sync segments;
+    # they are analysed together and the sync-free gap between them is dropped.
+    segments = _sync_segments(session, guard, min_pulse)
+    window = (segments[0][0], segments[-1][1]) if segments else None
 
     def in_window(edges: np.ndarray) -> np.ndarray:
-        if window is None:
+        if not segments:
             return edges
-        return edges[(edges >= window[0]) & (edges <= window[1])]
+        keep = np.zeros(edges.size, dtype=bool)
+        for start, end in segments:
+            keep |= (edges >= start) & (edges <= end)
+        return edges[keep]
 
     reward = in_window(onsets("Reward"))
     cue = in_window(onsets("Cue"))
@@ -197,6 +211,7 @@ def extract_events(
         consumption_lick_s=consumption_s,
         consumption_reward_index=consumption_index,
         sync_window_s=None if window is None else (window[0] / fs, window[1] / fs),
+        sync_segments_s=tuple((a / fs, b / fs) for a, b in segments),
     )
 
 
@@ -248,25 +263,33 @@ def _log_arrival_samples(
     return np.round(arrived * fs).astype(int)
 
 
-def _sync_window(
+def _sync_segments(
     session: PhotometrySession, guard: int, min_pulse: int
-) -> tuple[int, int] | None:
-    """Sample range from the first Sync onset to the end of the last Sync pulse.
+) -> list[tuple[int, int]]:
+    """Sample ranges covered by the Sync train, split at gaps longer than SYNC_GAP_S.
 
-    Returns None (use the whole recording) when there is no Sync line or fewer
-    than two Sync pulses.
+    Each segment runs from a Sync onset to the end of the last pulse before the
+    next gap (or the end of the train).  Returns [] (use the whole recording)
+    when there is no Sync line or fewer than two Sync pulses.
     """
     if "Sync" not in session.digital_names:
-        return None
+        return []
     line = session.digital("Sync")
     on = drop_short_pulses(line, rising_edges(line), min_pulse)
     on = on[on >= guard]
     if on.size < 2:
-        return None
+        return []
     off = falling_edges(line)
-    after = off[off > on[-1]]
-    end = int(after[0]) if after.size else line.size - 1
-    return int(on[0]), end
+    gap = round(SYNC_GAP_S * session.sample_rate_hz)
+    breaks = np.flatnonzero(np.diff(on) > gap)
+    starts = np.r_[on[0], on[breaks + 1]]
+    lasts = np.r_[on[breaks], on[-1]]
+    segments = []
+    for start, last in zip(starts, lasts):
+        after = off[off > last]
+        end = int(after[0]) if after.size else line.size - 1
+        segments.append((int(start), end))
+    return segments
 
 
 def _latched_position(session: PhotometrySession, strobe: np.ndarray) -> np.ndarray:

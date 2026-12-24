@@ -52,6 +52,28 @@ def test_events_outside_sync_window_are_dropped():
     assert ev.sync_window_s == (20_000 / 5000, 40_050 / 5000)
 
 
+def test_restarted_behavior_session_drops_the_sync_gap():
+    s = _Session(strobe_high=False)
+    sync = np.zeros(50_000, np.uint8)
+    for c in list(range(5_000, 15_001, 2_500)) + list(range(32_000, 45_001, 2_500)):
+        sync[c:c + 50] = 1  # two runs, 1.0-3.0 s and 6.4-9.0 s: a 3.4 s gap
+    s.lines["Sync"] = sync
+    reward = np.zeros(50_000, np.uint8)
+    for c in (10_000, 25_000, 40_000):  # first run, gap, second run
+        reward[c:c + 250] = 1
+    s.lines["Reward"] = reward
+    import labjack_photometry_gui.analysis.events as E
+    old = E.SYNC_GAP_S
+    E.SYNC_GAP_S = 2.0  # the fake session is only 10 s long
+    try:
+        ev = extract_events(s)
+    finally:
+        E.SYNC_GAP_S = old
+    assert np.allclose(ev.reward_s, [2.0, 8.0])  # the reward in the gap is dropped
+    assert ev.cue_s.tolist() == [2.0, 7.0]  # cues at 10 000 and 35 000 fall in the two runs
+    assert ev.sync_segments_s == ((1.0, 3.01), (6.4, 8.91))  # last pulse of run 2 at 44 500
+
+
 def test_stuck_strobe_uses_log_arrival_sidecar(tmp_path):
     s = _Session(strobe_high=True)
     s.path = tmp_path / "PS999_20261223_000000.h5"
