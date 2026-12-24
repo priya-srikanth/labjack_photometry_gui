@@ -105,6 +105,13 @@ Digital lines choose edge polarity from their duty cycle
 lick onsets are falling edges; taking rising edges gives lick *offsets* and
 shifts every alignment.
 
+Event filters applied in `extract_events`, in order (details in the dated
+sections below): edges in the first 50 ms are ignored (`EDGE_GUARD_S`, start-of-
+recording artifact); pulses shorter than 1 ms are ignored (`MIN_PULSE_S`, 0.1.4);
+only events between the first and last Sync pulse are kept (0.1.7); positions are
+read just after each strobe, or at each cue when the strobe is unusable (0.1.6),
+with trial starts then taken from the behavior-log sidecar when present (0.1.7).
+
 ## Normalisation
 
 ### Names introduced for the batch pipeline (2026-09-11)

@@ -45,8 +45,19 @@ Per recording day, with the repo's `.venv\Scripts\python.exe`:
    the single `photometry_PS135-137_per_session.pptx` (471 slides by 2026-12-22), following the
    widefield layout. The old single-deck `deck` command still works.
 
-`helpers/rerun_all_20261223.ps1` reruns every December session after the 0.1.4/0.1.5 analysis
-changes (glitch filter, despiking).
+`helpers/rerun_all_20261223.ps1` reruns every December session after the 0.1.4–0.1.7 analysis
+changes (glitch filter, despiking, cue-time positions when the strobe fails, sync window and
+log trial starts), then rebuilds the 12/23 summary, confusion matrices and split decks.
+
+QC scripts in `scripts/qc/` (the H5 is the ground truth; logs are only cross-checks):
+
+- `behavior_log_vs_h5.py <h5 stem>:<log folder> ...`: aligns a behavior-GUI log to its H5 by the
+  sync pulses and reports unmatched cues and position agreement.
+- `trial_starts_from_log.py <h5 stem>:<log folder> ...`: for sessions whose position strobe failed,
+  writes `<stem>_trial_starts_from_log.csv` in the session folder (log trial starts and spout-arrival
+  times on the H5 clock). `extract_events` picks it up automatically. Run it before the session
+  analysis once the day's logs are on the server.
+- `helpers/burst_check.py`: counts electrical spikes and bursts per detector channel.
 
 ## Position labels (2026-12-08)
 
