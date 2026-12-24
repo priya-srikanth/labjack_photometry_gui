@@ -167,3 +167,19 @@ def channel_signal(
         oscillation_hz=frequency,
         oscillation_prominence=prominence,
     )
+
+
+def raw_spike_counts(session: PhotometrySession, channels=None, z_threshold: float | None = None) -> dict[str, int]:
+    """Samples that despiking replaces, per detector channel (``photometry spikes``).
+
+    A clean session has roughly 5-30 per channel; hundreds or more mean
+    electrical pickup (docs/analysis_decisions.md, "Left-detector electrical
+    spikes"). Defaults: the decoding channels and ``demodulation.despike_z``
+    from the settings file.
+    """
+    from labjack_photometry_gui.analysis.config import settings
+
+    cfg = settings()
+    channels = channels or cfg.rig.decoding_channels
+    z = cfg.demodulation.despike_z if z_threshold is None else z_threshold
+    return {ch: despike(session.analog(ch), z)[1] for ch in channels}

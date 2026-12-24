@@ -1,30 +1,30 @@
-"""Daily behavior/photometry ingest, camera QC, and verified server archive.
+r"""Daily behavior/photometry ingest, camera QC, and verified server archive.
 
 The pipeline never deletes local recordings by default. ``--delete-local`` is
 honored only after every copy matches source size and SHA-256, the archived H5
 opens successfully, and each archived AVI has a valid RIFF/AVI header.
+
+This is the September 2026 widefield-style ingest (Behavior_cameras\GB219 layout).
+The current daily archive is `photometry archive` (:mod:.archive).
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import shutil
 from pathlib import Path
 
 import h5py
 
+from labjack_photometry_gui.analysis.archive import sha256_file
 from labjack_photometry_gui.analysis.behavior_cli import main as behavior_main
 from labjack_photometry_gui.analysis.camera_qc import scan, write_summary
+from labjack_photometry_gui.analysis.config import settings
 
 
 def sha256(path: Path, chunk_bytes: int = 8 * 1024 * 1024) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(chunk_bytes):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return sha256_file(path, chunk_bytes).lower()
 
 
 def validate_recording(path: Path) -> None:
@@ -48,7 +48,7 @@ def copy_and_verify(source: Path, destination: Path) -> dict:
     source_hash = sha256(source)
     destination_hash = sha256(destination)
     if source.stat().st_size != destination.stat().st_size or source_hash != destination_hash:
-        raise IOError(f"archive verification failed: {source} -> {destination}")
+        raise OSError(f"archive verification failed: {source} -> {destination}")
     validate_recording(destination)
     return {"source": str(source), "destination": str(destination),
             "bytes": source.stat().st_size, "sha256": source_hash, "verified": True}
@@ -59,7 +59,7 @@ def main(argv=None) -> int:
     parser.add_argument("--date", required=True, help="YYYYMMDD")
     parser.add_argument("--animal", required=True)
     parser.add_argument("--h5", type=Path, required=True)
-    parser.add_argument("--camera-root", type=Path, default=Path(r"C:\camera"))
+    parser.add_argument("--camera-root", type=Path, default=Path(settings().output.local_camera_dir))
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--server-root", type=Path,
                         help="mapped drive or UNC root containing MICROSCOPE/Priya")
