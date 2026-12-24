@@ -7,8 +7,12 @@ from pathlib import Path
 
 import numpy as np
 
-from labjack_photometry_gui.analysis.config import OutputConfig
+from labjack_photometry_gui.analysis.config import settings
 from labjack_photometry_gui.analysis.session import PhotometrySession
+
+# The filter values below come from the settings file (config/analysis.yaml,
+# section "events"); they are module constants so existing code and tests can
+# read or temporarily override them.
 
 # Digital lines are held at their idle level most of the time. A line that sits
 # high more often than this is treated as active-low, so its events are falling
@@ -17,23 +21,23 @@ ACTIVE_LOW_DUTY_THRESHOLD = 0.5
 
 # A strobe or event within this distance of sample 0 is an artefact of the
 # recording starting mid-level, not a real event.
-EDGE_GUARD_S = 0.05
+EDGE_GUARD_S = settings().events.edge_guard_s
 
 # Position bits are read this long after a strobe edge (bits change on the edge
 # sample; the cue follows seconds later, so 5 ms is far inside the trial).
-STROBE_SETTLE_S = 0.005
+STROBE_SETTLE_S = settings().events.strobe_settle_s
 
 # Event pulses shorter than this are glitches, not events. The rig records rare
 # one-sample (0.2 ms) scans in which every digital line reads high at once
 # (found 2026-12-23; they coincide with electrical spikes on the left detector).
 # The shortest real pulses are about 1.8 ms (licks) and 8 ms (cue, strobe,
 # trial stop); see docs/analysis_decisions.md, "Digital glitches".
-MIN_PULSE_S = 0.001
+MIN_PULSE_S = settings().events.min_pulse_s
 
 # Sync pulses come every 0.25-0.5 s while the behavior program runs. A longer gap
 # means the behavior session was stopped and restarted within one recording
 # (PS135 2026-12-24: 54.5 s gap); events in the gap are not part of any session.
-SYNC_GAP_S = 5.0
+SYNC_GAP_S = settings().events.sync_gap_s
 
 
 @dataclass
@@ -228,8 +232,7 @@ def _trial_starts_sidecar(session: PhotometrySession) -> Path | None:
     candidates = [h5.with_name(stem + TRIAL_STARTS_SUFFIX)]
     parts = stem.split("_")
     if len(parts) >= 2:
-        root = Path(OutputConfig().photometry_root) / "sessions"
-        candidates.append(root / parts[0] / parts[1] / stem / (stem + TRIAL_STARTS_SUFFIX))
+        candidates.append(settings().output.session_dir(stem) / (stem + TRIAL_STARTS_SUFFIX))
     for path in candidates:
         try:
             if path.is_file():

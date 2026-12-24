@@ -10,6 +10,8 @@ from typing import Any, Self
 import h5py
 import numpy as np
 
+from labjack_photometry_gui.analysis.config import settings
+
 
 @dataclass(frozen=True)
 class Modulation:
@@ -66,7 +68,7 @@ class PhotometrySession:
 
     @property
     def sample_rate_hz(self) -> float:
-        return float(self._rig_config.get("sample_rate_hz", 5000.0))
+        return float(self._rig_config.get("sample_rate_hz", settings().rig.sample_rate_hz))
 
     @property
     def analog_names(self) -> list[str]:
