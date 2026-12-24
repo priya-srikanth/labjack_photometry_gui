@@ -5,8 +5,10 @@ Figure: rows = alignment (cue, first lick); columns = task (near/far, left/right
 Per animal: one point per session for raw (diamond) and lick-regressed (circle) photometry, and licks only (x);
 short sessions (< 25 min) drawn open. Horizontal bars = mean over full-length sessions.
 Feature set: all 4 channels for near/far and 6 positions; rdLight L-R for left/right (the set that carries laterality).
-usage: summary_decoding.py --animals PS135 PS136 PS137 --output <dir> [--tag 20261207] [--root <photometry root>]
+usage: summary_decoding.py --animals PS135 PS136 PS137 --output <dir> [--tag 20261207]
 """
+# The module docstring above is saved verbatim as "method" in summary_decoding_<tag>.json: keep it
+# unchanged. Optional: --root <photometry root> (default: the settings file).
 import argparse
 import json
 from pathlib import Path

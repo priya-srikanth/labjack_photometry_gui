@@ -13,10 +13,11 @@ The residual is decoded with the same windows, features and leave-blocks-out CV 
 (cue 0..1.2 s and first-lick -0.2..1.0 s, 6 bins, hit trials; 100 block permutations).  Also reported:
 raw (not regressed), lick-behaviour-only, and the rdLight L-R difference for left/right.
 
-    python scripts/reporting/decode_lick_regressed.py <h5> [...] --output <dir> [--extra] [--from-min M]
-
-Run it twice per day: first the standard windows, then with --extra (added to the same JSON).
+    python decode_lick_regressed.py <h5> [...] --output <dir>
 """
+# The module docstring above is saved verbatim as "method" in lick_regressed_decoding.json:
+# keep it unchanged so outputs stay comparable. Daily use: run once with the standard windows,
+# then again with --extra (added to the same JSON); `photometry analyze` does both.
 from __future__ import annotations
 
 import argparse

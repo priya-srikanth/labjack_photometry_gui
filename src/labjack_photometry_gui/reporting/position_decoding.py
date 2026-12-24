@@ -4,8 +4,7 @@ Method mirrors the widefield position decoder (widefield_pipeline/wfield_local/l
 multinomial L2 logistic regression (C = 0.5, features standardized on the training fold), cross-validation
 that leaves out WHOLE spout blocks (positions are presented in blocks, so random k-fold would leak each
 block's slow-drift fingerprint), and an empirical chance level from permuting position labels across blocks.
-Needs scikit-learn (analysis extras). Shared by decode_lick_regressed (lick_regressed.py), which reuses
-the classifier, cross-validation, permutation test and feature binning defined here.
+Needs scikit-learn (installed into labjack_photometry_gui/.venv on 2026-12-05).
 
 Features: rolling z-scored 200 Hz traces (same processing as the per-session deck), no per-trial baseline,
 mean in time bins.  Alignments:
@@ -20,8 +19,11 @@ Tasks (physical positions; left/right = ipsi/contra for either fibre):
   side  : left vs right (center positions excluded)
 Metric: balanced accuracy.
 
-    python scripts/reporting/decode_spout_position.py <h5> [<h5> ...] --output <dir> [--perms 200]
+    python decode_spout_position.py <h5> [<h5> ...] --output <dir> [--perms 200]
 """
+# The module docstring above is saved verbatim as "method" in decoding_results.json: keep it
+# unchanged. lick_regressed.py reuses the classifier, cross-validation, permutation test and
+# feature binning defined here.
 from __future__ import annotations
 
 import argparse
