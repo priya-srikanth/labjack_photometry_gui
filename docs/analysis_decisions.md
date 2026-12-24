@@ -481,6 +481,35 @@ the bits at each cue whenever the strobe has no valid pulses. Validation: the cu
 equal the strobe-latched position on 527/527, 460/460, 533/533 and 446/446 trials (PS135,
 PS136, PS137 12/22; PS135 12/16), and the nearest bit change to any cue is 2.1 s. Trial-start
 times are not available for such a session; `trial_start_s` holds the cue times.
+
+PS136 2026-12-23 had the same fault (strobe high all session). Cause found by the
+experimenter: a Thorlabs clamp placed on the LabJack breakout board near the strobe
+connections that day; moving it back fixed the strobe before PS137.
+
+Trial starts from the behavior log (0.1.7): `scripts/qc/trial_starts_from_log.py
+<h5 stem>:<log folder>` aligns the behavior log to the H5 by the sync pulses and writes
+`<stem>_trial_starts_from_log.csv` in the session folder (per H5 cue: the log's
+`trial_start`, spout starts moving, and `position`, spout arrived, on the H5 clock). On
+PS137 12/23, whose strobe worked, the strobe coincides with the log's `position` event
+(median difference 0 ms; trial_start precedes it by about 2.3 s). When the strobe is
+unusable and this file exists and covers every cue (within 20 ms, arrival before cue),
+`extract_events` uses the arrival times as `trial_start_s`; positions and all event times
+still come from the H5. Log alignment for PS135-137 12/23: every sync pulse matched
+(residual median 0.06 ms), every real H5 cue matched a log cue, positions agreed on 100 %.
+
+### Analysis window: first to last sync pulse (2026-12-23)
+
+From 0.1.7, `extract_events` keeps cues, rewards, licks, trial stops and strobes only
+between the first Sync onset and the end of the last Sync pulse
+(`SessionEvents.sync_window_s`). The behavior session is defined by the sync train;
+anything before it (setup, manual water flushes) or after it is not part of the session.
+Recordings without at least two Sync pulses use the whole file. Effect on the 34
+December sessions (PS135-137, 12/04-12/23): no cue or reward was outside the window in any
+session; 0-25 lick onsets per session were dropped, almost all after the session ended.
+Cue and reward counts are unchanged (PS135 12/22: 527 cues, 450 rewards, matching the
+behavior log). Signal-QC measures (light level, within-session drop) still use the whole
+recording.
+
 ## Checkout consolidation
 
 `C:\Users\SabatiniLab\Documents\Codex\RigSoftware\labjack_photometry_gui`

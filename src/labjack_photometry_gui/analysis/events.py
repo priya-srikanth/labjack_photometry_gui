@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
+from labjack_photometry_gui.analysis.config import OutputConfig
 from labjack_photometry_gui.analysis.session import PhotometrySession
 
 # Digital lines are held at their idle level most of the time. A line that sits
@@ -43,6 +45,9 @@ class SessionEvents:
     first_lick_reward_index: np.ndarray = field(default_factory=lambda: np.array([], dtype=int))
     consumption_lick_s: np.ndarray = field(default_factory=lambda: np.array([]))
     consumption_reward_index: np.ndarray = field(default_factory=lambda: np.array([], dtype=int))
+    # (start, end) of the behavior session on the H5 clock: first Sync onset to
+    # the end of the last Sync pulse.  None when the recording has no Sync train.
+    sync_window_s: tuple[float, float] | None = None
 
     @property
     def positions(self) -> list[int]:
@@ -120,11 +125,21 @@ def extract_events(
         edges = drop_short_pulses(line, onset_edges(line), min_pulse)
         return edges[edges >= guard]
 
-    reward = onsets("Reward")
-    cue = onsets("Cue")
-    trial_stop = onsets("Trial_stop")
+    # Analyse only the behavior session: from the first Sync pulse to the end of
+    # the last one.  Events recorded before the behavior program starts (setup,
+    # manual water flushes) or after it stops are not part of the session.
+    window = _sync_window(session, guard, min_pulse)
 
-    lick = onsets("Lick_detector")
+    def in_window(edges: np.ndarray) -> np.ndarray:
+        if window is None:
+            return edges
+        return edges[(edges >= window[0]) & (edges <= window[1])]
+
+    reward = in_window(onsets("Reward"))
+    cue = in_window(onsets("Cue"))
+    trial_stop = in_window(onsets("Trial_stop"))
+
+    lick = in_window(onsets("Lick_detector"))
     if debounce_s > 0 and lick.size:
         keep = np.concatenate(([True], np.diff(lick) > debounce_s * fs))
         lick = lick[keep]
@@ -138,7 +153,7 @@ def extract_events(
     if "Position_strobe" in session.digital_names:
         strobe_line = session.digital("Position_strobe")
         strobe = drop_short_pulses(strobe_line, rising_edges(strobe_line), min_pulse)
-        strobe = strobe[strobe >= guard]
+        strobe = in_window(strobe[strobe >= guard])
     if strobe.size:
         position = _latched_position(session, strobe)
     elif has_bits:
@@ -153,6 +168,13 @@ def extract_events(
         # anchors here; true trial starts require the external behavior log.
         strobe = cue.copy()
         position = _position_at_samples(session, cue)
+        # Trial starts: when a behavior-log sidecar exists (written by
+        # scripts/qc/trial_starts_from_log.py, sync-aligned to the H5 clock), use
+        # the log's "spout arrived" time, which is exactly when the strobe fires
+        # (PS137 12/23: median difference 0 ms).  Cues stay the H5's own.
+        arrived = _log_arrival_samples(session, cue, fs)
+        if arrived is not None:
+            strobe = arrived
     else:
         strobe = np.array([], dtype=int)
         position = np.array([], dtype=int)
@@ -174,7 +196,77 @@ def extract_events(
         first_lick_reward_index=first_lick_index,
         consumption_lick_s=consumption_s,
         consumption_reward_index=consumption_index,
+        sync_window_s=None if window is None else (window[0] / fs, window[1] / fs),
     )
+
+
+TRIAL_STARTS_SUFFIX = "_trial_starts_from_log.csv"
+
+
+def _trial_starts_sidecar(session: PhotometrySession) -> Path | None:
+    """Find <stem>_trial_starts_from_log.csv next to the H5 or in its sessions folder."""
+    h5 = getattr(session, "path", None)
+    if h5 is None:
+        return None
+    h5 = Path(h5)
+    stem = h5.stem
+    candidates = [h5.with_name(stem + TRIAL_STARTS_SUFFIX)]
+    parts = stem.split("_")
+    if len(parts) >= 2:
+        root = Path(OutputConfig().photometry_root) / "sessions"
+        candidates.append(root / parts[0] / parts[1] / stem / (stem + TRIAL_STARTS_SUFFIX))
+    for path in candidates:
+        try:
+            if path.is_file():
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def _log_arrival_samples(
+    session: PhotometrySession, cue: np.ndarray, fs: float
+) -> np.ndarray | None:
+    """Per-cue spout-arrival sample from the behavior-log sidecar, or None.
+
+    Used only when every cue has a matching row (within 20 ms) with an arrival
+    time before the cue; otherwise the cue-time anchors are kept.
+    """
+    path = _trial_starts_sidecar(session)
+    if path is None or not cue.size:
+        return None
+    table = np.genfromtxt(path, delimiter=",", names=True)
+    table = np.atleast_1d(table)
+    if "cue_s" not in table.dtype.names or "position_arrived_s" not in table.dtype.names:
+        return None
+    cue_s = cue / fs
+    k = np.abs(table["cue_s"][None, :] - cue_s[:, None]).argmin(axis=1)
+    arrived = table["position_arrived_s"][k]
+    ok = (np.abs(table["cue_s"][k] - cue_s) < 0.02) & np.isfinite(arrived) & (arrived < cue_s)
+    if not ok.all():
+        return None
+    return np.round(arrived * fs).astype(int)
+
+
+def _sync_window(
+    session: PhotometrySession, guard: int, min_pulse: int
+) -> tuple[int, int] | None:
+    """Sample range from the first Sync onset to the end of the last Sync pulse.
+
+    Returns None (use the whole recording) when there is no Sync line or fewer
+    than two Sync pulses.
+    """
+    if "Sync" not in session.digital_names:
+        return None
+    line = session.digital("Sync")
+    on = drop_short_pulses(line, rising_edges(line), min_pulse)
+    on = on[on >= guard]
+    if on.size < 2:
+        return None
+    off = falling_edges(line)
+    after = off[off > on[-1]]
+    end = int(after[0]) if after.size else line.size - 1
+    return int(on[0]), end
 
 
 def _latched_position(session: PhotometrySession, strobe: np.ndarray) -> np.ndarray:

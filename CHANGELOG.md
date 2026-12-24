@@ -4,6 +4,18 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## 0.1.7 (2026-12-23), analysis only
+
+- **Events are restricted to the behavior session**, from the first Sync pulse to the end
+  of the last one (`SessionEvents.sync_window_s`). On the 34 December sessions no cue or
+  reward changed; 0-25 stray lick onsets per session (mostly after the session) are dropped.
+- **Trial starts from the behavior log when the strobe failed.** New
+  `scripts/qc/trial_starts_from_log.py` writes `<stem>_trial_starts_from_log.csv` (log
+  aligned to the H5 by sync pulses); `extract_events` uses its spout-arrival times as trial
+  starts when the strobe is unusable. Positions and event times still come from the H5.
+- Rig GUI defaults (`config/*.json`) now hold the current lower LED settings
+  (470: 1.3 V offset, 0.433 V amplitude; 565: 0.7 V, 0.233 V).
+
 ## 0.1.6 (2026-12-23), analysis only
 
 - **Positions fall back to the bits at each cue when the strobe never pulses.** On PS135
@@ -13,6 +25,7 @@ unchanged in all of these versions.
   channel was not recorded. Checked on PS135-137 2026-12-22 and PS135 2026-12-16: the
   cue-time bits matched the strobe-latched position on every trial, and every bit change
   was at least 2.1 s from a cue. Sessions with a working strobe are unchanged.
+
 ## 0.1.5 (2026-12-23), analysis only
 
 - **Raw detector traces are despiked before demodulation** (`demodulate.despike`,

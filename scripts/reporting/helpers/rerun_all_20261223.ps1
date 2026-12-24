@@ -1,4 +1,5 @@
-# Full rerun after analysis 0.1.4 (sub-1 ms digital glitches ignored) and 0.1.5 (raw despiking).
+# Full rerun after analysis 0.1.4 (sub-1 ms digital glitches ignored), 0.1.5 (raw despiking),
+# 0.1.6 (positions at cue when the strobe fails) and 0.1.7 (sync window; log trial starts).
 # Per session: session figures (keeping each session's recorded power note), lick-regressed decoding
 # (standard + extra windows, now with azimuth and per-trial predictions). Then findings, summaries, deck.
 $ErrorActionPreference = "Continue"
@@ -31,8 +32,12 @@ foreach ($f in $h5s) {
 Get-ChildItem $dec -Directory | Where-Object { $_.Name -match '^202612\d\d$' -and (Test-Path "$($_.FullName)\lick_regressed\lick_regressed_decoding.json") } | ForEach-Object {
     & $py "$rep\helpers\write_findings.py" $_.Name
 }
-"=== summary 20261222"
+"=== summary 20261223"
 $all = $h5s | ForEach-Object { $_.FullName }
-& $py "$rep\summary_position_traces.py" @all --output "N:\MICROSCOPE\Priya\Photometry\summary\20261222" --tag 20261222 | Select-Object -Last 1
-& $py "$rep\summary_decoding.py" --animals PS135 PS136 PS137 --output "N:\MICROSCOPE\Priya\Photometry\summary\20261222" --tag 20261222 | Select-Object -Last 1
+$sum = "N:\MICROSCOPE\Priya\Photometry\summary\20261223"
+& $py "$rep\summary_position_traces.py" @all --output $sum --tag 20261223 | Select-Object -Last 1
+& $py "$rep\summary_decoding.py" --animals PS135 PS136 PS137 --output $sum --tag 20261223 | Select-Object -Last 1
+& $py "$rep\summary_confusion.py" --animals PS135 PS136 PS137 --output $sum --tag 20261223 | Select-Object -Last 1
+"=== decks"
+& $py "$rep\daily_photometry_report.py" decks --animals PS135 PS136 PS137 | Select-Object -Last 5
 "DONE"
