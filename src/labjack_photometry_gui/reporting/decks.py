@@ -5,9 +5,10 @@ Deck membership = which session folders exist (docs/batch_analysis.md). Modes:
 * ``animal``: one deck per animal (``photometry_<animal>_sessions.pptx``): that animal's
   experiment notes plus rig-wide ones, signal QC, camera QC, per-session figures and its
   per-day decoding tables.
-* ``cohort``: one cross-animal deck (``photometry_cohort_analysis.pptx``): all notes, QC
-  table, cross-session traces, decoding summaries and tables, confusion matrices, per-day
-  findings and figures, stability/bleaching.
+* ``cohort``: one cross-animal summary deck (``photometry_cohort_analysis.pptx``): QC table,
+  cross-session traces, decoding summaries and confusion matrices only. No experiment notes,
+  per-day decoding pages or the 12/4 stability/bleaching investigation (2026-12-24, at the
+  experimenter's request); those stay in the per-animal decks or the "all" deck.
 * ``all``: everything in one deck (the original single per-session deck).
 
 Everything is read from ``settings().output`` (photometry_root and camera_root).
@@ -43,8 +44,8 @@ def camera_qc_rows(date: str) -> list[dict]:
 # --------------------------------------------------------------------------- deck command
 def build_deck(animals: list[str], output: Path, title: str, mode: str = "all") -> None:
     """Build a deck. mode: "all" (everything, legacy), "animal" (one animal: its notes, QC, camera QC,
-    per-session figures and its decoding tables) or "cohort" (cross-animal: all notes, QC table,
-    cross-session summaries, confusion matrices, per-day decoding findings and figures, stability)."""
+    per-session figures and its decoding tables) or "cohort" (cross-animal summary: QC table,
+    cross-session summaries and confusion matrices only)."""
     per_animal = mode in ("all", "animal")
     cohort = mode in ("all", "cohort")
     from PIL import Image
@@ -141,7 +142,7 @@ def build_deck(animals: list[str], output: Path, title: str, mode: str = "all") 
                    "Standardized 200-Hz NTA demodulation; rolling z-score for position comparisons")
 
     notes_path = PHOTOMETRY_ROOT / "experiment_notes.md"
-    if notes_path.exists():
+    if notes_path.exists() and mode != "cohort":  # notes live in the per-animal decks
         entries = [ln[2:].strip() for ln in notes_path.read_text(encoding="utf-8").splitlines() if ln.startswith("- ")]
         if mode == "animal":
             # keep this animal's entries plus rig/cohort-wide ones ("all", "rig", "cohort", "PS135–PS137" ranges)
@@ -334,7 +335,10 @@ def build_deck(animals: list[str], output: Path, title: str, mode: str = "all") 
                    f("cue_outcome_timeline.png"), note)
 
     # ---- spout-position decoding after lick regression (scripts/reporting/decode_lick_regressed.py)
-    for gdir in sorted((PHOTOMETRY_ROOT / "decoding").glob("[0-9]" * 8 + "/lick_regressed")):
+    # per-day pages: per-animal decks (tables) and the legacy "all" deck; the cohort deck keeps
+    # only the cross-session summaries
+    day_dirs = sorted((PHOTOMETRY_ROOT / "decoding").glob("[0-9]" * 8 + "/lick_regressed"))
+    for gdir in (day_dirs if mode != "cohort" else []):
         res_path = gdir / "lick_regressed_decoding.json"
         if not res_path.exists():
             continue
@@ -389,7 +393,7 @@ def build_deck(animals: list[str], output: Path, title: str, mode: str = "all") 
 
     # ---- signal stability across the session, bleaching, power (scratch analysis response_vs_time.py / test_retest.py)
     import csv as _csv
-    for qdir in sorted((PHOTOMETRY_ROOT / "qc").glob("response_vs_time_" + "[0-9]" * 8)) if cohort else []:
+    for qdir in sorted((PHOTOMETRY_ROOT / "qc").glob("response_vs_time_" + "[0-9]" * 8)) if mode == "all" else []:
         binned = qdir / "binned_relative.csv"
         if not binned.exists():
             continue

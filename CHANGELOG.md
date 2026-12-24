@@ -4,6 +4,13 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## Unreleased (2026-12-24)
+
+- Cohort deck (`photometry_cohort_analysis.pptx`) slimmed to the cross-session summaries: QC table,
+  traces by position, decoding summaries and confusion matrices (115 -> 21 slides). Experiment notes,
+  per-day decoding pages and the 12/4 stability/bleaching section are no longer in it; notes and
+  per-day decoding tables remain in the per-animal decks. No analysis changes.
+
 ## 0.2.0 (2026-12-24), analysis tooling only
 
 Restructure for "change one thing, everything follows". No change to acquisition (GUI,
