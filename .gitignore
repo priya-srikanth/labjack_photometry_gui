@@ -12,3 +12,7 @@ data/
 *.csv
 src/*.egg-info/
 src/**/*.egg-info/
+
+# local run records (kept on the server, not in git)
+scripts/reporting/helpers/verify_*.tsv
+scripts/reporting/helpers/dropped_frames_summary_*.txt

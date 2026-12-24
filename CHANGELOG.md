@@ -4,6 +4,17 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
+## Unreleased (2026-12-24), docs and helpers only
+
+- No code changes to the GUI or the analysis package.
+- `docs/analysis_decisions.md`: the one-sample all-high glitch also reads full scale (10.117 V)
+  on every analog input, LED drive readbacks included; two more on 2026-12-24 (PS136 18.8 min,
+  PS137 83.1 min), both already handled by the 1 ms pulse rule and despiking. Likely a corrupted
+  or placeholder stream scan; how to pin it down is noted.
+- Daily-workflow helpers added to `scripts/reporting/helpers/`: `cam_dropcheck_multi.py`,
+  `avi_check.py`, `spike_count.py` (documented in `scripts/reporting/README.md`); local verify
+  logs and dropped-frame summaries are git-ignored.
+
 ## 0.1.8 (2026-12-24), analysis only
 
 - **Restarted behavior sessions within one recording.** The sync window is now split into

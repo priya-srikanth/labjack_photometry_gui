@@ -58,6 +58,16 @@ QC scripts in `scripts/qc/` (the H5 is the ground truth; logs are only cross-che
   times on the H5 clock). `extract_events` picks it up automatically. Run it before the session
   analysis once the day's logs are on the server.
 - `helpers/burst_check.py`: counts electrical spikes and bursts per detector channel.
+- `helpers/spike_count.py <h5 stem> ...`: quick per-channel count of the raw single-sample spikes
+  that despiking replaces (clean sessions about 5–30 per channel).
+
+Daily camera QC (run before archiving; files are moved into `C:\camera\<YYYYMMDD>\<animal>\` first):
+
+- `helpers/cam_dropcheck_multi.py <out dir> <YYYYMMDD> ...`: dropped frames, frame interval, fps and
+  sync-pulse count per camera from the frame CSVs; writes `dropped_frames_summary_<date>.txt`, which is
+  copied to `Behavior_cameras\photometry\<date>\` (suffix `_<animal>` if one exists for that date).
+- `helpers/avi_check.py <folder>`: AVI integrity without OpenCV (RIFF chunks must tile the file;
+  frame counts vs the CSV).
 
 ## Position labels (2026-12-08)
 

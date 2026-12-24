@@ -427,6 +427,25 @@ on the left detector inputs (next section), so both come from the same
 transient. The H5 records what the LabJack read; the acquisition GUI is not at
 fault and was not changed.
 
+**Analog side, and two more (2026-12-24).** PS136 2026-12-24 at 1128.47 s
+(18.8 min) and PS137 2026-12-24 at 4988.54 s (83.1 min) each had one, seen live
+by the experimenter as a spike "across all channels". In the same single scan
+all six analog inputs read 10.117 V, the top of the ±10 V input range,
+including the two LED drive readbacks (`470_freq_mod_out`,
+`565_freq_mod_out`), which carry only the LabJack's own DAC output. The samples
+on either side are normal. Every channel reading exactly full scale for exactly
+one scan points to a corrupted or placeholder scan in the stream (all raw words
+at their maximum) rather than a voltage at the rig; neither 12/24 glitch had any
+other detector spike nearby. The 12/22 coincidence with left-detector spikes
+suggests a strong rig transient can trigger such a scan, so the two causes are
+not exclusive. A lick line that is already high shows no change, which is why
+the live lick trace looked unaffected at PS137 minute 83. The acquisition code
+discards the device and LJM backlog counts returned by `eStreamRead`
+(`hardware/labjack_t7.py`); logging them, and flagging all-maximum scans as
+they arrive, would be the next step if the cause needs pinning down. Analysis is
+unaffected: the pulse rule below drops the digital side, and despiking (0.1.5)
+replaces the analog sample with the mean of its neighbours.
+
 **Effect before the fix.** Each mid-session glitch added a fake trial (1–3 per
 affected session out of 300–530). For example, PS135 2026-12-22 had 530 cues
 instead of the log's 527.
