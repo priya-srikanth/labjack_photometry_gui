@@ -25,7 +25,7 @@ from labjack_photometry_gui.analysis.events import TRIAL_STARTS_SUFFIX, rising_e
 from labjack_photometry_gui.analysis.session import PhotometrySession
 
 PATTERN_LEN = 40       # sync intervals used for the initial pattern match
-PATTERN_SEARCH = 200   # H5 sync offsets searched for the pattern
+SPAN_PAD_S = 2.0       # H5 cues within this margin of the log's sync span count as "in the log's run"
 
 
 def parse_pairs(pairs: list[str]) -> list[tuple[str, str]]:
@@ -62,11 +62,15 @@ def fit_clock(h5_sync_s: np.ndarray, log_sync_s: np.ndarray):
 
     Returns ``(a, b, j, ok)``: H5 time = a * log time + b; ``j`` = index of the
     nearest H5 sync for each log sync and ``ok`` = matched within 80 ms.
+    The log's first sync intervals are searched for across the whole H5 sync
+    train, so a log for a second behavior run inside one recording (e.g. PS135
+    12/24 run 2) is found wherever it starts.
     """
     hs, ls = h5_sync_s, log_sync_s
     dh, dl = np.diff(hs), np.diff(ls)
-    L = PATTERN_LEN
-    best = min(range(PATTERN_SEARCH), key=lambda j: np.abs(dh[j:j + L] - dl[:L]).sum())
+    L = min(PATTERN_LEN, len(dl))
+    windows = np.lib.stride_tricks.sliding_window_view(dh, L)
+    best = int(np.argmin(np.abs(windows - dl[:L]).sum(axis=1)))
     a, b = np.polyfit(ls[:L + 1], hs[best:best + L + 1], 1)
     for _ in range(3):  # refine with nearest-neighbour matches over the whole session
         m = a * ls + b
@@ -101,6 +105,11 @@ def compare_log_to_h5(stem: str, log_folder: str, say=print) -> dict:
     a, b, j, ok = fit_clock(hs, ls)
     resid_ms = 1000 * np.abs(hs[j[ok]] - (a * ls[ok] + b))
     lct = a * lc["device_t_ms"].to_numpy() / 1000 + b
+    # only H5 cues inside this log's run (a recording can hold several behavior runs)
+    t0, t1 = hs[j[ok]].min() - SPAN_PAD_S, hs[j[ok]].max() + SPAN_PAD_S
+    inside = (hc >= t0) & (hc <= t1)
+    n_outside = int((~inside).sum())
+    hc_i, hc, hpos = hc_i[inside], hc[inside], hpos[inside]
     # match each H5 cue to the nearest log cue
     k = _nearest(lct, hc)
     dt = np.abs(lct[k] - hc) * 1000
@@ -112,6 +121,10 @@ def compare_log_to_h5(stem: str, log_folder: str, say=print) -> dict:
     d2 = np.minimum(np.abs(hc[k2 - 1] - lct), np.abs(hc[k2] - lct)) * 1000
     say(f"\n=== {stem} vs {log_folder}: sync matched {ok.sum()}/{len(ls)} (resid median "
         f"{np.median(resid_ms):.2f} ms, max {resid_ms.max():.2f}); clock ratio {a:.6f}")
+    if n_outside:
+        say(f"  log run covers H5 {t0 + SPAN_PAD_S:.1f}-{t1 - SPAN_PAD_S:.1f} s; "
+            f"{n_outside} H5 cue edge(s) outside it (another behavior run, or the "
+            "start-of-recording artifact) are not compared")
     say(f"  H5 cues {len(hc)}: matched to a log cue {matched.sum()}, unmatched {(~matched).sum()} at t = "
         f"{np.round(hc[~matched], 2).tolist()[:12]} s")
     say(f"  log cues {len(lct)}: without an H5 cue {(d2 >= 150).sum()} at H5 t = "
@@ -122,7 +135,7 @@ def compare_log_to_h5(stem: str, log_folder: str, say=print) -> dict:
         def width_ms(x):
             return (np.argmax(cue_line[x:x + 50000] == 0)) / fs * 1000
 
-        real_ms = np.median([width_ms(x) for x in hc_i[1:40]])
+        real_ms = np.median([width_ms(x) for x in hc_i[1:40]]) if len(hc_i) > 1 else float("nan")
         near = ev.assign(t=a * ev.device_t_ms / 1000 + b)
         for t in hc[~matched][:6]:
             w = near[(near.t > t - 1.5) & (near.t < t + 1.5) & (near.event_name != "sync")]
@@ -132,7 +145,7 @@ def compare_log_to_h5(stem: str, log_folder: str, say=print) -> dict:
                 f"{w[['t', 'event_name', 'trial_id', 'state']].round(2).values.tolist()[:8]}")
     return {"sync_matched": int(ok.sum()), "n_log_sync": len(ls), "h5_cues": len(hc),
                 "unmatched_h5_cues": int((~matched).sum()), "log_cues_without_h5": int((d2 >= 150).sum()),
-                "position_agreement": float(agree)}
+                "position_agreement": float(agree), "h5_cues_other_runs": n_outside}
 
 
 # --------------------------------------------------------------------------- trial starts

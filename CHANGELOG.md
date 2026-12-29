@@ -4,8 +4,14 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
-## Unreleased (2026-12-24)
+## Unreleased (2026-12-24 to 2026-12-29)
 
+- `photometry check-logs` (`analysis/behavior_log.py`): a behavior log is now found anywhere in the
+  H5's sync train, not only within its first 200 pulses, so a second behavior run inside one recording
+  (PS135 12/24, `PS135_2_...`) aligns. H5 cues are compared only within the log's own sync span; cues
+  of the other run, and the start-of-recording artifact, are counted separately instead of being
+  reported as unmatched. Single-run results are unchanged. Event extraction and decoding are unaffected
+  (they use the H5 only). New test: `tests/test_behavior_log_clock.py`.
 - Cohort deck (`photometry_cohort_analysis.pptx`) slimmed to the cross-session summaries: QC table,
   traces by position, decoding summaries and confusion matrices (115 -> 21 slides). Experiment notes,
   per-day decoding pages and the 12/4 stability/bleaching section are no longer in it; notes and
