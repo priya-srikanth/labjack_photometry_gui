@@ -4,7 +4,15 @@ Changes to the acquisition GUI (`src/labjack_photometry_gui/app.py`) and, from 0
 analysis package. Acquisition, saving (HDF5 format) and the LabJack/mock backends are
 unchanged in all of these versions.
 
-## Unreleased (2026-12-24 to 2026-12-29)
+## Unreleased (2026-12-24 to 2026-12-30)
+
+- `photometry archive --cameras-only` can be resumed after an interrupted run (e.g. stopped to free the
+  rig for a recording). Camera files left in `<camera dir>\<date>\<animal>\` are picked up again even
+  when another animal's recording is lying around loose, and any loose file of the same recording is
+  moved in with them; a `--stamp` that is not the one left behind is refused. A destination file that
+  already matches the source byte for byte is verified and logged instead of being transferred again
+  (this would have saved re-copying 14 GB for PS136 on 12/30). Verification before deletion is
+  unchanged: size and SHA-256 must match.
 
 - `photometry check-logs` (`analysis/behavior_log.py`): a behavior log is now found anywhere in the
   H5's sync train, not only within its first 200 pulses, so a second behavior run inside one recording

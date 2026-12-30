@@ -115,7 +115,11 @@ def archive_files(files: list[Path], destination_dir: Path, logs: list[Path], *,
                   delete: bool = True, dry_run: bool = False,
                   copier: Callable[[Path, Path], Path] = copy_file,
                   say: Callable[[str], None] = print) -> list[CopyResult]:
-    """Copy each file, verify it by size and SHA-256, log it, and delete the local copy on a match."""
+    """Copy each file, verify it by size and SHA-256, log it, and delete the local copy on a match.
+
+    A destination that already matches the source (an interrupted run that had
+    finished the copy) is verified and kept instead of copied again.
+    """
     results = []
     for source in files:
         destination = destination_dir / source.name
@@ -123,6 +127,17 @@ def archive_files(files: list[Path], destination_dir: Path, logs: list[Path], *,
             say(f"  [dry run] would copy {source} -> {destination}, verify size + SHA-256"
                 + (", then delete the local file" if delete else ""))
             continue
+        if destination.exists() and destination.stat().st_size == source.stat().st_size:
+            matched, size, sha = verify_copy(source, destination)
+            if matched:
+                say(f"  already on the server, verified: {source.name}")
+                result = CopyResult(source, destination, size, sha, matched)
+                append_log(logs, result)
+                if delete:
+                    source.unlink()
+                    result.deleted = True
+                results.append(result)
+                continue
         say(f"  copying {source.name} ({source.stat().st_size / 1e9:.2f} GB) -> {destination_dir}")
         copier(source, destination_dir)
         matched, size, sha = verify_copy(source, destination)
@@ -218,15 +233,34 @@ def organize_cameras(animal: str, date: str, *, stamp: str | None = None, dry_ru
     """Move the animal's loose camera files into ``<local_camera_dir>\\<date>\\<animal>\\``.
 
     Returns the folder and the files that are (or, in a dry run, would be) in it.
+
+    A finished archive removes the folder, so files still in it mean an
+    interrupted run: those are picked up again (together with any loose file of
+    the same recording), whatever other animals' recordings are lying around.
     """
     cfg = cfg or settings()
     camera_dir = Path(cfg.output.local_camera_dir)
     folder = camera_dir / date / animal
     stamps = camera_stamps(camera_dir, date)
+    left = sorted(p for p in folder.iterdir() if p.is_file()) if folder.is_dir() else []
+    if left:
+        held = {m.group(1) for m in (_CAM_STAMP.match(p.name) for p in left) if m}
+        say(f"Resuming: {len(left)} camera file(s) already in {folder}"
+            + (f" (recording {'/'.join(sorted(held))})" if held else ""))
+        if stamp is not None and held and stamp not in held:
+            raise ArchiveError(f"{folder} holds recording(s) {sorted(held)}, not {stamp}; "
+                               "archive those first or move them aside.")
+        loose = [p for s in held for p in stamps.get(s, [])]
+        if loose and not dry_run:
+            for path in loose:
+                shutil.move(str(path), str(folder / path.name))
+            left = sorted(p for p in folder.iterdir() if p.is_file())
+        elif loose:
+            for path in loose:
+                say(f"  [dry run] would move {path.name}")
+            left = sorted(left + loose)
+        return folder, left
     if not stamps:
-        if folder.is_dir() and any(folder.iterdir()):
-            say(f"Camera files already in {folder}")
-            return folder, sorted(p for p in folder.iterdir() if p.is_file())
         raise ArchiveError(f"No camera files for {date} in {camera_dir} or {folder}.")
     if stamp is None:
         stamp = choose_stamp(stamps, _h5_start(animal, date, cfg))

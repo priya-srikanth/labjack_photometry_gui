@@ -211,6 +211,81 @@ def test_archive_cameras_dry_run_moves_nothing(tmp_path):
     assert not any(Path(cfg.output.camera_root).iterdir())
 
 
+def test_archive_cameras_resumes_after_an_interrupted_run(tmp_path):
+    """Files left in <date>\\<animal>\\ are picked up again, even with another animal's recording loose."""
+    cfg = make_cfg(tmp_path)
+    cam_dir = Path(cfg.output.local_camera_dir)
+    fake_camera_recording(cam_dir, "2026-12-24T11_05_56", cams=(1, 2))
+    fake_camera_recording(cam_dir, "2026-12-24T13_11_32", cams=(1,))  # next animal's, must stay
+    old_file(Path(cfg.output.local_data_dir) / "PS1_20261224_110539.h5", b"x")
+    # interrupt: cam1 archived, cam2 moved but not yet copied
+    folder = cam_dir / "20261224" / "PS1"
+    folder.mkdir(parents=True)
+    for p in cam_dir.glob("cam2_2026-12-24T11_05_56.*"):
+        p.rename(folder / p.name)
+    for p in cam_dir.glob("cam1_2026-12-24T11_05_56.*"):
+        p.unlink()
+
+    results = archive.archive_cameras("PS1", "20261224", cfg=cfg, copier=plain_copy, say=quiet)
+    assert len(results) == 2 and all(r.matched and r.deleted for r in results)
+    assert all(r.source.name.startswith("cam2_") for r in results)
+    assert not (cam_dir / "20261224").exists()
+    assert len(list(cam_dir.glob("cam*_2026-12-24T13_11_32.*"))) == 2  # other animal untouched
+
+
+def test_archive_cameras_resume_takes_loose_files_of_the_same_recording(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cam_dir = Path(cfg.output.local_camera_dir)
+    fake_camera_recording(cam_dir, "2026-12-24T11_05_56", cams=(1, 2))
+    folder = cam_dir / "20261224" / "PS1"
+    folder.mkdir(parents=True)
+    for p in cam_dir.glob("cam1_2026-12-24T11_05_56.*"):  # half moved before the interruption
+        p.rename(folder / p.name)
+    results = archive.archive_cameras("PS1", "20261224", cfg=cfg, copier=plain_copy, say=quiet)
+    assert len(results) == 4 and not list(cam_dir.glob("cam*"))
+
+
+def test_archive_cameras_resume_refuses_a_different_stamp(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cam_dir = Path(cfg.output.local_camera_dir)
+    fake_camera_recording(cam_dir, "2026-12-24T11_05_56", cams=(1,))
+    folder = cam_dir / "20261224" / "PS1"
+    folder.mkdir(parents=True)
+    for p in cam_dir.glob("cam1_2026-12-24T11_05_56.*"):
+        p.rename(folder / p.name)
+    with pytest.raises(archive.ArchiveError):
+        archive.archive_cameras("PS1", "20261224", stamp="2026-12-24T13_11_32", cfg=cfg,
+                                copier=plain_copy, say=quiet)
+
+
+def test_archive_files_verifies_instead_of_recopying_a_finished_copy(tmp_path):
+    """An interrupted run that had finished the copy must not transfer it again."""
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    dst.mkdir()
+    f = old_file(src / "cam4.avi", b"payload")
+    plain_copy(f, dst)
+    calls = []
+
+    def counting_copy(source: Path, destination_dir: Path) -> Path:
+        calls.append(source.name)
+        return plain_copy(source, destination_dir)
+
+    [result] = archive.archive_files([f], dst, [], copier=counting_copy, say=quiet)
+    assert result.matched and result.deleted and not f.exists()
+    assert calls == []
+
+
+def test_archive_files_recopies_a_destination_that_does_not_match(tmp_path):
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    dst.mkdir()
+    f = old_file(src / "cam4.avi", b"payload")
+    (dst / "cam4.avi").write_bytes(b"stale")
+    [result] = archive.archive_files([f], dst, [], copier=plain_copy, say=quiet)
+    assert result.matched and (dst / "cam4.avi").read_bytes() == b"payload"
+
+
 def test_cli_archive_dry_run(tmp_path, monkeypatch, capsys):
     from labjack_photometry_gui import cli
 
